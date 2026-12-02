@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   FolderGit2, X, ChevronRight, CheckCircle2,
@@ -59,40 +59,39 @@ export function WorkspaceMountModal({ onClose }: WorkspaceMountModalProps) {
   const [step, setStep] = useState<Step>('repo')
   const [selectedRepo, setSelectedRepo] = useState<typeof MOCK_RECENT_REPOS[0] | null>(null)
   const [customPath, setCustomPath] = useState('')
-  const [validation, setValidation] = useState<RepoValidationResult | null>(null)
-  const [validating, setValidating] = useState(false)
+  const [checked, setChecked] = useState<{ path: string; result: RepoValidationResult } | null>(null)
   const [selectedProvider, setSelectedProvider] = useState('anthropic')
   const [createWorktree, setCreateWorktree] = useState(true)
   const [mountProgress, setMountProgress] = useState(0)
   const [mountDone, setMountDone] = useState(false)
   const [picking, setPicking] = useState(false)
-  const validateTimeout = useRef<ReturnType<typeof setTimeout> | null>(null)
   const isDesktop = getEnvironment() === 'tauri'
 
   const effectivePath = selectedRepo?.path ?? customPath
 
-  // Validate path on change (debounced)
+  // Quick check synchronously; full validation debounced and keyed by path
+  const pathToCheck = !customPath || selectedRepo ? null : customPath
+  const quick = useMemo(
+    () => (pathToCheck ? workspaceValidator.quickCheck(pathToCheck) : null),
+    [pathToCheck],
+  )
+  const needsFullCheck = pathToCheck !== null && quick?.state !== 'invalid_path'
+  const fullResult = checked && checked.path === pathToCheck ? checked.result : null
+  const validation = pathToCheck === null ? null : fullResult ?? quick
+  const validating = needsFullCheck && fullResult === null
+
   useEffect(() => {
-    if (!customPath || selectedRepo) {
-      setValidation(null)
-      return
-    }
-
-    const quick = workspaceValidator.quickCheck(customPath)
-    setValidation(quick)
-
-    if (quick.state === 'invalid_path') return
-
-    if (validateTimeout.current) clearTimeout(validateTimeout.current)
-    setValidating(true)
-    validateTimeout.current = setTimeout(async () => {
-      const result = await workspaceValidator.validate(customPath)
-      setValidation(result)
-      setValidating(false)
+    if (!needsFullCheck || pathToCheck === null) return
+    let cancelled = false
+    const timer = setTimeout(async () => {
+      const result = await workspaceValidator.validate(pathToCheck)
+      if (!cancelled) setChecked({ path: pathToCheck, result })
     }, 400)
-
-    return () => { if (validateTimeout.current) clearTimeout(validateTimeout.current) }
-  }, [customPath, selectedRepo])
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [needsFullCheck, pathToCheck])
 
   const canProceed = effectivePath && (
     selectedRepo !== null ||
@@ -102,7 +101,6 @@ export function WorkspaceMountModal({ onClose }: WorkspaceMountModalProps) {
   const handleSelectRepo = (repo: typeof MOCK_RECENT_REPOS[0]) => {
     setSelectedRepo(repo)
     setCustomPath('')
-    setValidation(null)
   }
 
   const handlePickFolder = async () => {

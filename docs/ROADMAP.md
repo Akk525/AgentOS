@@ -12,7 +12,7 @@ The build sequence for the [PRD](PRD.md). Work is organized by release and by th
 |---|---|---|
 | **Foundation** (v0.x – v2.1) | Done | UI shell, desktop bridge, real worktrees and allowlisted commands |
 | **Phases A–C** (Sprints 1–12) | Done | SQLite store, task graph, built-in agent loop, governance modes, merge, cost, replay, memory, skills |
-| **Sprint 13: Board-first shell** | In working tree | Kanban-first desktop shell, mock data removed, views use projections |
+| **Sprint 13: Board-first shell** | Committed, Tauri build unverified | Kanban-first desktop shell, mock data removed, views use projections |
 | **First Release** (Sprints 14–22) | **Current** | Codex and Claude Code sessions on cards, editable plans, enforced governance and supervisor inbox, handoffs, reproducible workspaces, review bound to revisions |
 | **Next** | Upcoming | Live agent collaboration, bounded parallel execution, checkpoint and reassign, plan change review, previews, merge queue |
 | **Later** | Future | Issue intake, recurring workflows, decision log and digests, external-session replay, budgets, MCP, Memora |
@@ -20,11 +20,11 @@ The build sequence for the [PRD](PRD.md). Work is organized by release and by th
 
 ---
 
-## Sprint 13 — Board-first shell (in working tree)
+## Sprint 13 — Board-first shell (committed)
 
 **PRD areas:** 1, 2, 9
 
-**Status:** Implemented and not yet committed. The web build and all 26 test files pass. Repo-wide lint still has failures from before this work, and the native Tauri build hasn't been verified.
+**Status:** Committed (`d70a2e9`). Lint, typecheck, the web build, and all 26 test files pass. The native Tauri build hasn't been verified.
 
 | What changed | Where |
 |---|---|
@@ -37,7 +37,7 @@ The build sequence for the [PRD](PRD.md). Work is organized by release and by th
 | Graphite and periwinkle theme with IBM Plex Sans | `observatory.css`, `tailwind.config.js`, `public/fonts/` |
 | Vitest harness (`npm run test`) | `vitest.config.ts`, `src/testRunner.test.ts` |
 
-**To close the sprint:** commit the work, verify the Tauri build, and fix or baseline the existing lint failures.
+**To close the sprint:** verify the Tauri build. The work was committed in `d70a2e9`, and the lint failures were fixed afterwards.
 
 ---
 
@@ -169,7 +169,6 @@ The sprints follow dependency order. Sprint 15 doesn't depend on the runner work
 |---|---|
 | End-to-end release test | Scripted where possible, plus a manual checklist with real Codex and Claude Code. |
 | Tauri build in CI | At least one platform, which closes the "CI does not build Tauri" known issue. |
-| Lint baseline | Repo-wide lint passes. |
 | Docs | README, ARCHITECTURE, and AGENTS.md updated for runners, inbox, and handoffs. |
 
 **Exit criteria:** All of the PRD's [first-release success criteria](PRD.md#first-release-success-criteria) are met.

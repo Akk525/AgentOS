@@ -371,17 +371,15 @@ function LaunchSequence({ config, onDone, onRetry }: { config: SessionLaunchConf
   const [live, setLive] = useState(false)
   const [failed, setFailed] = useState(false)
 
-  // Watch for real worktree errors from the engine
-  useEffect(() => {
-    if (lastWorktreeError && !live && !failed) {
-      setFailed(true)
-      setSteps(prev => prev.map(s =>
-        s.status === 'running' ? { ...s, status: 'error', detail: lastWorktreeError }
-        : s.status === 'pending' ? { ...s, status: 'pending' }
-        : s
-      ))
-    }
-  }, [lastWorktreeError, live, failed])
+  // React to real worktree errors from the engine (adjust state during render)
+  const [handledError, setHandledError] = useState<string | null>(null)
+  if (lastWorktreeError && lastWorktreeError !== handledError && !live && !failed) {
+    setHandledError(lastWorktreeError)
+    setFailed(true)
+    setSteps(prev => prev.map(s =>
+      s.status === 'running' ? { ...s, status: 'error', detail: lastWorktreeError } : s
+    ))
+  }
 
   useEffect(() => {
     if (failed) return
@@ -541,7 +539,7 @@ export function SpawnSessionModal({ onClose, initialWorkspace }: SpawnSessionMod
     ? workspaces.find(w => w.id === initialWorkspace) ?? null
     : null
 
-  const [step, setStep] = useState<WizardStep>('workspace')
+  const [step, setStep] = useState<WizardStep>(preselected ? 'agent' : 'workspace')
 
   const [workspace, setWorkspace] = useState<Workspace | null>(preselected)
   const [agent,     setAgent]     = useState<Agent | null>(null)
@@ -549,10 +547,6 @@ export function SpawnSessionModal({ onClose, initialWorkspace }: SpawnSessionMod
   const [providerId, setProviderId] = useState('anthropic')
   const [modelId,    setModelId]    = useState('claude-sonnet-4-6')
   const [skillId,    setSkillId]    = useState<string | null>(null)
-
-  useEffect(() => {
-    if (preselected) setStep('agent')
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const canAdvance = useCallback(() => {
     switch (step) {

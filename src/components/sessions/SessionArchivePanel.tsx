@@ -152,42 +152,39 @@ export function SessionArchivePanel({
 }: {
   onReplay?: (session: SessionArchive) => void
 }) {
-   const { activeProject, nodes } = useTaskGraph()
-   const [archives, setArchives] = useState<SessionArchive[]>([])
+  const { activeProject, nodes } = useTaskGraph()
+  const [loaded, setLoaded] = useState<{ projectId: string; archives: SessionArchive[] } | null>(null)
 
-   useEffect(() => {
-     if (!activeProject) {
-       setArchives([])
-       return
+  useEffect(() => {
+    if (!activeProject) return
+    const project = activeProject
+    let cancelled = false
+
+    async function load() {
+      const store = getLocalStore()
+      let next: SessionArchive[] = []
+      if (store.available) {
+        try {
+          next = storedSessionsToArchive(await store.listSessions(project.id), nodes, project)
+        } catch {
+          next = []
+        }
+      }
+      if (!cancelled) setLoaded({ projectId: project.id, archives: next })
     }
 
-   let cancelled = false
-
-     async function load() {
-       const store = getLocalStore()
-       if (!store.available) {
-         if (!cancelled) setArchives([])
-   return
-      }
-       try {
-         const sessions = await store.listSessions(activeProject!.id)
-         if (cancelled) return
-         setArchives(storedSessionsToArchive(sessions, nodes, activeProject!))
-      } catch {
-         if (!cancelled) setArchives([])
-      }
-    }
-
-     void load()
-     const unsub = taskGraphEngine.subscribe(() => {
-       if (!cancelled) void load()
+    void load()
+    const unsub = taskGraphEngine.subscribe(() => {
+      if (!cancelled) void load()
     })
 
-     return () => {
-   cancelled = true
-  unsub()
+    return () => {
+      cancelled = true
+      unsub()
     }
-  }, [activeProject?.id, nodes])
+  }, [activeProject, nodes])
+
+  const archives = activeProject && loaded?.projectId === activeProject.id ? loaded.archives : []
 
   const groups = archives.reduce<Record<string, SessionArchive[]>>((acc, s) => {
     ;(acc[s.workspaceName] ??= []).push(s)

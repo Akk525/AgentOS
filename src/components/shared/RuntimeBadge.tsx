@@ -16,13 +16,19 @@ function formatLive(s: number): string {
 }
 
 export function RuntimeBadge({ startSeconds, running = false, className }: RuntimeBadgeProps) {
-  const [seconds, setSeconds] = useState(startSeconds)
+  // Ticks counted since the current run started; reset when the run stops
+  const [ticks, setTicks] = useState(0)
 
   useEffect(() => {
-    if (!running) { setSeconds(startSeconds); return }
-    const id = setInterval(() => setSeconds(s => s + 1), 1000)
-    return () => clearInterval(id)
+    if (!running) return
+    const id = setInterval(() => setTicks(t => t + 1), 1000)
+    return () => {
+      clearInterval(id)
+      setTicks(0)
+    }
   }, [running, startSeconds])
+
+  const seconds = running ? startSeconds + ticks : startSeconds
 
   return (
     <div className={cn('flex items-center gap-1.5', className)}>

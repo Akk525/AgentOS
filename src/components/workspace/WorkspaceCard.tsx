@@ -78,7 +78,7 @@ export function WorkspaceCard({ workspace: ws, onOpenSession, onSpawnSession }: 
   const [hovered, setHovered] = useState(false)
   const [copied, setCopied] = useState(false)
   const [actionFeedback, setActionFeedback] = useState<string | null>(null)
-  const { mountedWorkspaces, mountWorkspace, dismissNotification: _ } = useRuntime()
+  const { mountedWorkspaces, mountWorkspace } = useRuntime()
   const health = healthConfig[ws.healthStatus]
   const activeWorktrees = ws.worktrees.filter(wt => wt.status === 'active')
 

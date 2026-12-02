@@ -3,29 +3,49 @@ import { getRepoPath } from '../runtime/execution/executionConfig'
 import { skillRegistry } from '../runtime/skills/skillRegistry'
 import type { LoadedSkill } from '../runtime/skills/skillTypes'
 
+function fetchSkills(): Promise<LoadedSkill[]> {
+  return skillRegistry.refreshSkills(getRepoPath() ?? undefined)
+}
+
+function errorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : 'Failed to load skills'
+}
+
 export function useSkills() {
   const [skills, setSkills] = useState<LoadedSkill[]>(skillRegistry.listSkills())
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
   const refresh = useCallback(async () => {
     setLoading(true)
     setError(null)
     try {
-      const repoPath = getRepoPath()
-      const list = await skillRegistry.refreshSkills(repoPath ?? undefined)
-      setSkills(list)
+      setSkills(await fetchSkills())
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load skills')
+      setError(errorMessage(err))
     } finally {
       setLoading(false)
     }
   }, [])
 
   useEffect(() => {
-    void refresh()
-    return skillRegistry.subscribe(setSkills)
-  }, [refresh])
+    let cancelled = false
+    fetchSkills()
+      .then(list => {
+        if (!cancelled) setSkills(list)
+      })
+      .catch(err => {
+        if (!cancelled) setError(errorMessage(err))
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    const unsub = skillRegistry.subscribe(setSkills)
+    return () => {
+      cancelled = true
+      unsub()
+    }
+  }, [])
 
   return { skills, loading, error, refresh }
 }

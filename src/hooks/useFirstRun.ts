@@ -1,14 +1,17 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 
 const KEY = 'agentos.onboarded'
 
-export function useFirstRun(): { isFirstRun: boolean; completeOnboarding: () => void } {
-  const [isFirstRun, setIsFirstRun] = useState(false)
+function readFirstRun(): boolean {
+  try {
+    return !localStorage.getItem(KEY)
+  } catch {
+    return false
+  }
+}
 
-  useEffect(() => {
-    const seen = localStorage.getItem(KEY)
-    if (!seen) setIsFirstRun(true)
-  }, [])
+export function useFirstRun(): { isFirstRun: boolean; completeOnboarding: () => void } {
+  const [isFirstRun, setIsFirstRun] = useState(readFirstRun)
 
   function completeOnboarding() {
     localStorage.setItem(KEY, '1')

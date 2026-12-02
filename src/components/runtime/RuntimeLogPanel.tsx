@@ -59,7 +59,8 @@ export function RuntimeLogPanel() {
   const toggleSource = (s: LogSource) => {
     setSourceFilter(prev => {
       const next = new Set(prev)
-      next.has(s) ? next.delete(s) : next.add(s)
+      if (next.has(s)) next.delete(s)
+      else next.add(s)
       return next
     })
   }
@@ -67,7 +68,8 @@ export function RuntimeLogPanel() {
   const toggleLevel = (l: LogLevel) => {
     setLevelFilter(prev => {
       const next = new Set(prev)
-      next.has(l) ? next.delete(l) : next.add(l)
+      if (next.has(l)) next.delete(l)
+      else next.add(l)
       return next
     })
   }

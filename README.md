@@ -28,7 +28,7 @@ AgentOS isn't another coding agent and isn't a chat wrapper. It keeps the plan, 
 
 ## Current Status
 
-**v2.2 Alpha.** Sprints 1–12 have shipped. Sprint 13 (the board-first shell) is in progress, and the **first release** (Sprints 14–22) is next. See [docs/ROADMAP.md](docs/ROADMAP.md).
+**v2.2 Alpha.** Sprints 1–12 have shipped. Sprint 13 (the board-first shell) is done, and the **first release** (Sprints 14–22) is next. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 **Works today** (desktop, `npm run dev`):
 - Kanban board as the main view, with four lanes, a list view, search, and a *Needs attention* filter
@@ -228,7 +228,7 @@ See [docs/ROADMAP.md](docs/ROADMAP.md), or the Roadmap view in the app.
 | Stage | Status | Focus |
 |---|---|---|
 | Foundation + Phases A–C (Sprints 1–12) | Done | Store, graph, built-in agent loop, governance, cost, replay, memory, skills |
-| Sprint 13 | In progress | Board-first shell, mock data removed |
+| Sprint 13 | Done (Tauri build unverified) | Board-first shell, mock data removed |
 | First Release (Sprints 14–22) | Next | Codex and Claude Code sessions, editable plans, inbox, handoffs, workspaces, revision-bound review |
 | Next | Planned | Live agent collaboration, parallel cards, merge queue, previews |
 

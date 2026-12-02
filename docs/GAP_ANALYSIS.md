@@ -2,7 +2,7 @@
 
 Current implementation status against the [PRD](PRD.md)'s first-release requirements, organized by capability area. Sprint numbers refer to [ROADMAP.md](ROADMAP.md).
 
-**Last re-scored:** 2026-12-02, against the working tree, which includes the uncommitted Sprint 13 board-first shell.
+**Last re-scored:** 2026-12-02, against `main` at `0bae2e8`, which includes the Sprint 13 board-first shell.
 
 **Legend:** ✅ Meets the first-release requirement · ⚠️ Partial · ❌ Missing · 🎭 Shown in the UI but simulated or not enforced
 
@@ -37,7 +37,7 @@ Current implementation status against the [PRD](PRD.md)'s first-release requirem
 | Goal → epics and cards with criteria and dependencies | ✅ | [`plannerAgent.ts`](../src/runtime/agents/plannerAgent.ts), [`planSchema.ts`](../src/runtime/planner/planSchema.ts), [`persistPlan.ts`](../src/runtime/planner/persistPlan.ts) (Sprint 5) |
 | Suggested assignee per card | ⚠️ | The planner assigns a built-in role (builder, test-writer, reviewer). It can't assign a specific runner or a human. |
 | Create, edit, split, reorder, delete, and reassign cards | ❌ | UI components never call node or edge mutations on `TaskGraphEngine`. The store already supports `deleteNode` and `deleteEdge` ([`localStoreTypes.ts`](../src/runtime/store/localStoreTypes.ts)), but the engine has no delete method. |
-| Board with four lanes, list view, search, *Needs attention* | ✅ | [`TaskBoard.tsx`](../src/components/tasks/TaskBoard.tsx), [`taskBoardStatus.ts`](../src/components/tasks/taskBoardStatus.ts) (Sprint 13, uncommitted) |
+| Board with four lanes, list view, search, *Needs attention* | ✅ | [`TaskBoard.tsx`](../src/components/tasks/TaskBoard.tsx), [`taskBoardStatus.ts`](../src/components/tasks/taskBoardStatus.ts) (Sprint 13) |
 | Blocked card names its prerequisite | ⚠️ | `getBlockedNodes()` exists in [`taskGraphEngine.ts`](../src/runtime/taskGraphEngine.ts). Check whether the card shows *which* prerequisite blocks it. |
 | Human assignees on the same board | ❌ | There's no assignee model. `actor: 'human'` exists only on trace events. |
 | Edit the plan before work starts | ❌ | Auto-run is on by default, so ready cards start as soon as the plan is saved if a workspace is mounted. |
@@ -162,7 +162,7 @@ The PRD's [first-release success criteria](PRD.md#first-release-success-criteria
 | 5. Hand off to Claude, then approve and merge the exact reviewed revision | ❌ | Handoff (area 5), revision-bound approval (area 7) |
 | All views are projections | ✅ | Sprint 13 |
 | Runner capabilities shown, not faked | ❌ 🎭 | Simulated sandbox status, simulated escalations, `InjectModal` and `TakeoverPanel` on simulated sessions |
-| `test`, `typecheck`, and `build` pass, and Tauri builds on one platform | ⚠️ | The web build and 26 test files pass. Lint has existing failures. CI doesn't build Tauri. |
+| `test`, `typecheck`, and `build` pass, and Tauri builds on one platform | ⚠️ | Lint, typecheck, build, and 26 test files pass. CI doesn't build Tauri. |
 
 ---
 
@@ -188,8 +188,8 @@ The PRD requires these to be removed, hidden, or made real before the first rele
 | AGENTS.md and ARCHITECTURE.md described the Agent Observatory and the old priorities | [`AGENTS.md`](../AGENTS.md), [`ARCHITECTURE.md`](../ARCHITECTURE.md) | **Fixed 2026-12-02.** Both rewritten from the current code, and CONTRIBUTING.md mock-data guidance replaced. |
 | ADR-003 cited the old PRD pivot diagram | [`ADRs.md`](ADRs.md) | **Fixed 2026-12-02.** ADR-001 to ADR-003 updated, and ADR-004 to ADR-007 added. Not yet synced back to the AKK-OS vault. |
 | Landing page positioning | [`Landing.tsx`](../src/pages/Landing.tsx) | Reframe as the desktop harness |
-| Sprint 13 is uncommitted | Working tree | Commit, then verify the Tauri build |
-| Repo-wide lint failures | — | Fix or baseline (S22) |
+| Sprint 13 Tauri build unverified | — | Committed in `d70a2e9`. Verify the native build. |
+| Repo-wide lint failures | — | **Fixed 2026-12-02.** `npm run lint` is clean. |
 | CI doesn't build Tauri | [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) | S22 |
 
 ---

@@ -106,7 +106,7 @@ Before submitting a PR:
 
 - [ ] `npm run build` passes with no TypeScript errors
 - [ ] `npm run typecheck` and `npm run test` pass
-- [ ] `npm run lint` passes on the files you touched (repo-wide lint has failures that predate current work)
+- [ ] `npm run lint` passes
 - [ ] New components follow existing patterns (glass cards, monospace text, motion)
 - [ ] New types are added to `src/types/index.ts`
 - [ ] New data comes from graph, event, or session projections, not hardcoded in components

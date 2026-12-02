@@ -18,5 +18,20 @@ export default defineConfig([
     languageOptions: {
       globals: globals.browser,
     },
+    rules: {
+      // Leading underscore marks a deliberately unused parameter or binding
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' },
+      ],
+      // Context files export their provider plus its consumer hook
+      'react-refresh/only-export-components': [
+        'error',
+        {
+          allowConstantExport: true,
+          allowExportNames: ['useExecution', 'useOrchestrator', 'useReplayContext', 'useRuntime', 'useTaskGraph'],
+        },
+      ],
+    },
   },
 ])

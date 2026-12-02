@@ -14,7 +14,7 @@ AgentOS is a local-first Tauri desktop harness for planning and supervising soft
 
 ## Current focus
 
-The **first release** (Sprints 14–22 in `docs/ROADMAP.md`). Sprint 13 (the board-first shell) is in the working tree and not yet committed. Each sprint's exit criteria define when it's done.
+The **first release** (Sprints 14–22 in `docs/ROADMAP.md`). Sprint 13 (the board-first shell) is committed; its native Tauri build is still unverified. Each sprint's exit criteria define when it's done.
 
 ## Architectural rules
 
@@ -46,7 +46,7 @@ Components are `PascalCase.tsx`. Runtime singletons are `xxxEngine.ts` or `xxxRu
 
 ## Verify
 
-Before calling work done, run `npm run typecheck`, `npm run test`, and `npm run build`. Repo-wide `npm run lint` has failures that predate current work, so lint the files you touched. CI doesn't build Tauri, so native changes need `npm run dev`, which requires Rust. `npm run dev:web` uses an in-memory store with simulated bridges.
+Before calling work done, run `npm run lint`, `npm run typecheck`, `npm run test`, and `npm run build`. CI runs all four, in that order. CI doesn't build Tauri, so native changes need `npm run dev`, which requires Rust. `npm run dev:web` uses an in-memory store with simulated bridges.
 
 ## Environment gotchas
 

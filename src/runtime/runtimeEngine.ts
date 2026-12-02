@@ -344,7 +344,6 @@ class RuntimeEngine {
       const active: LiveWorktree = {
         ...worktree,
         status: 'active',
-        // @ts-ignore — worktreePath is extra metadata not in the type yet
         worktreePath,
       }
       this.emit('WORKTREE_CREATED', { worktree: active })
@@ -452,7 +451,7 @@ class RuntimeEngine {
     }
     this.emit('WORKTREE_CREATED', { worktree: worktreeCreating })
 
-    let realWorktreePath: string | null = null
+    let realWorktreePath: string | null
     try {
       const bridge = await getDesktopBridge()
       const worktreeName = config.branchName.replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 40)

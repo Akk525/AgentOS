@@ -33,14 +33,20 @@ const STATUS_LABEL: Record<string, string> = {
 }
 
 function LivePreview() {
-  const [tick, setTick] = useState(0)
+  // Per-row token jitter, re-rolled every 3s outside render so rendering stays pure
+  const [offsets, setOffsets] = useState<number[]>([])
 
   useEffect(() => {
-    const id = setInterval(() => setTick(t => t + 1), 3000)
+    let up = true
+    const id = setInterval(() => {
+      const next = Array.from({ length: 16 }, () => (up ? Math.random() * 2.4 : -Math.random() * 1.2))
+      up = !up
+      setOffsets(next)
+    }, 3000)
     return () => clearInterval(id)
   }, [])
 
-  const jitter = (base: number) => (base + (tick % 2 === 0 ? Math.random() * 2.4 : -Math.random() * 1.2)).toFixed(1)
+  const jitter = (base: number, row: number) => (base + (offsets[row] ?? 0)).toFixed(1)
 
   return (
     <div className="glass rounded-2xl border border-white/[0.08] overflow-hidden shadow-2xl">
@@ -90,7 +96,7 @@ function LivePreview() {
               {STATUS_LABEL[s.status]}
             </span>
             <span className="text-slate-700 w-14 text-right">
-              {s.status === 'running' ? jitter(s.tokens) : s.tokens.toFixed(1)}k
+              {s.status === 'running' ? jitter(s.tokens, i) : s.tokens.toFixed(1)}k
             </span>
           </motion.div>
         ))}

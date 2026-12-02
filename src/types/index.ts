@@ -659,6 +659,8 @@ export interface LiveWorktree {
   createdAt: string
   patchState: PatchLifecycleState
   openReviews: number
+  /** Absolute path on disk once the worktree exists (desktop only) */
+  worktreePath?: string | null
 }
 
 // ── Workspace History ─────────────────────────────────────────────────────────

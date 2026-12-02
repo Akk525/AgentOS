@@ -27,36 +27,37 @@ export function ReplayPanel() {
     seek,
   } = useReplay()
 
-  if (!isReplayMode) return null
-
   const step = snapshot?.step
   const payload = step?.payload ?? {}
   const tokens = (payload.totalTokens as number) ?? payload.cumulativeTokens ?? snapshot?.cumulativeTokens
   const cost = (payload.costUsd as number) ?? snapshot?.cumulativeCostUsd
-  const [recalledMemories, setRecalledMemories] = useState<AgentMemory[]>([])
+
+  const isMemoryStep = step?.type === 'fetch_context' || step?.type === 'memory_recorded'
+  const memoryIds = payload.memoryIds as string[] | undefined
+  const memoryId = payload.memoryId as string | undefined
+  const idsKey = isMemoryStep ? (memoryIds ?? (memoryId ? [memoryId] : [])).join(',') : ''
+  const projectId = scope?.projectId
+  const lookupKey = isReplayMode && projectId && idsKey ? `${projectId}|${idsKey}` : null
+
+  const [fetchedMemories, setFetchedMemories] = useState<{ key: string; memories: AgentMemory[] } | null>(null)
 
   useEffect(() => {
-    if (!step || (step.type !== 'fetch_context' && step.type !== 'memory_recorded')) {
-      setRecalledMemories([])
-      return
+    if (!lookupKey || !projectId) return
+    const ids = idsKey.split(',')
+    let cancelled = false
+    void getLocalStore()
+      .listMemories({ projectId, limit: 500 })
+      .then(list => {
+        if (!cancelled) setFetchedMemories({ key: lookupKey, memories: list.filter(m => ids.includes(m.id)) })
+      })
+    return () => {
+      cancelled = true
     }
-    const memoryIds = payload.memoryIds as string[] | undefined
-    const memoryId = payload.memoryId as string | undefined
-    const ids = memoryIds ?? (memoryId ? [memoryId] : [])
-    if (ids.length === 0) {
-      setRecalledMemories([])
-      return
-    }
-    const projectId = scope?.projectId
-    if (!projectId) {
-      setRecalledMemories([])
-      return
-    }
-    void (async () => {
-      const list = await getLocalStore().listMemories({ projectId, limit: 500 })
-      setRecalledMemories(list.filter(m => ids.includes(m.id)))
-    })()
-  }, [step?.id, step?.type, payload.memoryId, payload.memoryIds, scope?.projectId])
+  }, [lookupKey, projectId, idsKey])
+
+  const recalledMemories = fetchedMemories && fetchedMemories.key === lookupKey ? fetchedMemories.memories : []
+
+  if (!isReplayMode) return null
 
   return (
     <motion.div

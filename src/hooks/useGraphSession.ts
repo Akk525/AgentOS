@@ -7,55 +7,45 @@ import { taskGraphEngine } from '../runtime/taskGraphEngine'
 import { executionCoordinator } from '../runtime/executionCoordinator'
 import type { SessionData } from '../types'
 
+interface LoadedSession {
+  key: string
+  session: SessionData
+  fromStore: boolean
+}
+
+async function loadSession(projectId: string, taskId: string): Promise<Omit<LoadedSession, 'key'>> {
+  const store = getLocalStore()
+  if (!store.available) return { session: emptySessionData(taskId), fromStore: false }
+  try {
+    const sessions = await store.listSessions(projectId)
+    const stored = sessions.find(s => s.nodeId === taskId)
+    return {
+      session: stored ? storedSessionToSessionData(stored, taskId) : emptySessionData(taskId),
+      fromStore: true,
+    }
+  } catch {
+    return { session: emptySessionData(taskId), fromStore: false }
+  }
+}
+
 export function useGraphSession(taskId: string | undefined): {
   session: SessionData | null
   loading: boolean
   fromStore: boolean
 } {
   const { activeProject } = useTaskGraph()
-  const [session, setSession] = useState<SessionData | null>(null)
-  const [loading, setLoading] = useState(false)
-  const [fromStore, setFromStore] = useState(false)
+  const projectId = activeProject?.id
+  const key = taskId && projectId ? `${projectId}|${taskId}` : null
+  const [loaded, setLoaded] = useState<LoadedSession | null>(null)
 
   useEffect(() => {
-    if (!taskId || !activeProject) {
-      setSession(null)
-      setFromStore(false)
-      setLoading(false)
-      return
-    }
+    if (!key || !taskId || !projectId) return
 
     let cancelled = false
-
-    async function load() {
-      setLoading(true)
-      try {
-        const store = getLocalStore()
-        if (!store.available) {
-          if (cancelled) return
-          setSession(emptySessionData(taskId!))
-          setFromStore(false)
-          return
-        }
-
-        const sessions = await store.listSessions(activeProject!.id)
-        if (cancelled) return
-        const stored = sessions.find(s => s.nodeId === taskId)
-        if (stored) {
-          setSession(storedSessionToSessionData(stored, taskId!))
-          setFromStore(true)
-        } else {
-          setSession(emptySessionData(taskId!))
-          setFromStore(true)
-        }
-      } catch {
-        if (cancelled) return
-        setSession(emptySessionData(taskId!))
-        setFromStore(false)
-      } finally {
-        if (!cancelled) setLoading(false)
-      }
-    }
+    const load = () =>
+      loadSession(projectId, taskId).then(result => {
+        if (!cancelled) setLoaded({ key, ...result })
+      })
 
     void load()
     const unsub = taskGraphEngine.subscribe(() => {
@@ -74,7 +64,12 @@ export function useGraphSession(taskId: string | undefined): {
       unsub()
       clearInterval(poll)
     }
-  }, [taskId, activeProject?.id])
+  }, [key, taskId, projectId])
 
-  return { session, loading, fromStore }
+  const current = key && loaded?.key === key ? loaded : null
+  return {
+    session: current?.session ?? null,
+    loading: key !== null && current === null,
+    fromStore: current?.fromStore ?? false,
+  }
 }

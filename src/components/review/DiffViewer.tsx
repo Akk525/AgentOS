@@ -7,9 +7,6 @@ interface DiffViewerProps {
 }
 
 export function DiffViewer({ file }: DiffViewerProps) {
-  let addLineNum = 1
-  let removeLineNum = 1
-
   return (
     <motion.div
       key={file.path}
@@ -36,9 +33,6 @@ export function DiffViewer({ file }: DiffViewerProps) {
 
           {/* Lines */}
           {chunk.lines.map((line, li) => {
-            if (line.type === 'add') addLineNum++
-            if (line.type === 'remove') removeLineNum++
-
             return (
               <div
                 key={li}
