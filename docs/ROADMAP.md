@@ -11,11 +11,11 @@ The build sequence for the [PRD](PRD.md). Work is organized by release and by th
 | Stage | Status | Outcome |
 |---|---|---|
 | **Foundation** (v0.x – v2.1) | Done | UI shell, desktop bridge, real worktrees and allowlisted commands |
-| **Phases A–C** (Sprints 1–12) | Done | SQLite store, task graph, built-in agent loop, governance modes, merge, cost, replay, memory, skills |
+| **Phases A–C** (Sprints 1–12) | Done | SQLite store, task graph, an agent loop that called models directly (being removed, ADR-008), governance modes, replay, memory, skills |
 | **Sprint 13: Board-first shell** | Committed, Tauri build unverified | Kanban-first desktop shell, mock data removed, views use projections |
-| **First Release** (Sprints 14–22) | **Current** | Codex and Claude Code sessions on cards, editable plans, enforced governance and supervisor inbox, handoffs, reproducible workspaces, review bound to revisions |
-| **Next** | Upcoming | Live agent collaboration, bounded parallel execution, checkpoint and reassign, plan change review, previews, merge queue |
-| **Later** | Future | Issue intake, recurring workflows, decision log and digests, external-session replay, budgets, MCP, Memora |
+| **First Release** (Sprints 14–23) | **Current** | Real on a laptop. Claude Code and Codex run as sessions on cards with role skills. Editable plans, enforced governance and supervisor inbox, handoffs, reproducible workspaces, review bound to revisions. |
+| **Next** | Upcoming | Live agent collaboration, bounded parallel execution, checkpoint and reassign, plan change review, previews, merge queue, more runners |
+| **Later** | Future | Issue intake, recurring workflows, decision log and digests, replay of runner sessions, usage limits, MCP, Memora |
 | **Deferred** | Out of scope | Cloud runners, enterprise features |
 
 ---
@@ -32,7 +32,7 @@ The build sequence for the [PRD](PRD.md). Work is organized by release and by th
 | Board and list views share search and the *Needs attention* filter | `src/components/tasks/` |
 | Sidebar lists active work, and task details and project activity open on demand | `Sidebar.tsx`, `AppShell.tsx` |
 | Session view combines output, activity, tools, review, and diff | `src/components/sessions/` |
-| Mock data removed. Agents, workspaces, providers, and permissions come from projections | `agentProjections.ts`, `workspaceProjections.ts`, `providerProjections.ts`, `governancePermissions.ts` |
+| Mock data removed. Agents, workspaces, and permissions come from projections. Providers do too, but they are removed in S15. | `agentProjections.ts`, `workspaceProjections.ts`, `providerProjections.ts`, `governancePermissions.ts` |
 | Opt-in demo project in the browser preview | `src/data/demoGraphSeedData.ts` |
 | Graphite and periwinkle theme with IBM Plex Sans | `observatory.css`, `tailwind.config.js`, `public/fonts/` |
 | Vitest harness (`npm run test`) | `vitest.config.ts`, `src/testRunner.test.ts` |
@@ -41,135 +41,156 @@ The build sequence for the [PRD](PRD.md). Work is organized by release and by th
 
 ---
 
-## First Release (Sprints 14–22)
+## First Release (Sprints 14–23)
 
-**Goal:** Pass the PRD's [first-release end-to-end test](PRD.md#first-release-success-criteria) on the desktop app with real providers:
+**Goal:** Pass the PRD's [first-release end-to-end test](PRD.md#first-release-success-criteria) in the desktop app on a real laptop, using the user's installed Claude Code and Codex under their own logins, with no API keys and no simulated surfaces:
 
-1. Enter a goal and edit the proposed cards before starting work.
-2. Assign implementation to Codex and review to Claude Code. The builder runs in an isolated worktree.
+1. Enter a goal for a chosen repository, let the planner skill propose cards, and edit them before any work starts.
+2. Assign implementation to Codex and review to Claude Code with the code reviewer skill. The builder runs in an isolated worktree.
 3. Resolve a real permission request from the supervisor inbox.
 4. Close and reopen AgentOS. The cards, worktree, and approval state are all recovered.
 5. Pass the implementation commit, diff, test results, and open questions to Claude Code. Approve and merge the exact reviewed revision from the board.
 
-The sprints follow dependency order. Sprint 15 doesn't depend on the runner work and can run alongside Sprints 14–17. File paths marked *(proposed)* don't exist yet.
+The sprints are in dependency order. Sprint 18 needs only Sprint 14 and can run alongside Sprints 15–17. File paths marked *(proposed)* don't exist yet.
 
-### Sprint 14 — Runner interface and capability model
+> **Re-planned 2026-12-02** for [ADR-008](ADRs.md#adr-008-harness-only-no-model-api-calls-roles-are-skills) (harness only). The previous Sprint 14 (runner interface over built-in agents) and Sprint 16 (Claude Agent SDK) are merged into the new Sprint 15, which uses the `claude` CLI. A new Sprint 14 removes the demo layer and fixes data loss. A new Sprint 17 adds role skills. Later sprints moved up by one.
 
-**PRD area:** 3. **Release test steps:** 2 and 4.
+### Sprint 14 — Real on a laptop
 
-**Goal:** Put every agent behind one session interface before adding the external runners.
+**PRD areas:** 6, 7, 9. **Release test steps:** 1 and 4.
+
+**Goal:** Remove everything simulated from the desktop app, and stop the merge from losing work.
+
+| Deliverable | Notes |
+|---|---|
+| **Fix merge data loss** | Builder changes are never committed, so approving a card merges nothing ("Already up to date") and the forced worktree removal deletes the work. This was reproduced against a scratch repo. Fix: commit in the worktree when a run ends, unless the tool already committed. Merge without checking out a branch in the user's working copy, either through an integration worktree or by updating the ref directly. Remove the worktree only after confirming the merge contains the commit. |
+| Default branch detection | Merge into the repo's actual default branch, not a hardcoded `main` |
+| Remove the demo layer | Delete `runtimeDaemon.ts`, `runtimeConnection.ts`, the mock `terminalBridge`, `runtimeMockData.ts`, the scripted `RuntimeEngine` paths (inject, rerun tests, restart daemon, simulate escalation, mount sequence), `MOCK_RECENT_REPOS`, and the `'boilerbyte'` fallbacks. Controls with no real backing are hidden until their sprint lands. |
+| Environment check | Runtime → Connection shows real checks: `git` version, which runner CLIs are installed (`claude`, `codex`), their versions, and whether each is logged in, each with the command to fix it |
+| Repo bound at goal entry | Goal entry picks the repository (native folder picker plus real validation) and saves it on the project. The global `localStorage` repo path and the mount dialog are removed. |
+| Repo detection | Accept repos where `.git` is a file (worktrees, submodules) |
+| Desktop verification | Install the Rust toolchain. Run `npm run dev` and `npm run tauri:build` on macOS. Check the store, worktree, and merge paths against a scratch repo. |
+
+**Exit criteria:** Nothing in the desktop app reports a state it didn't check. A worktree change approved on the board lands on the default branch and the user's checkout is left untouched. The Tauri app builds and runs on macOS.
+
+### Sprint 15 — Runner interface, process host, and the Claude Code runner
+
+**PRD area:** 3. **Release test steps:** 2, 4, and 5.
 
 | Deliverable | Notes |
 |---|---|
 | `Runner` and `RunnerSession` interfaces *(proposed: `src/runtime/runners/`)* | Operations: start, send follow-up, interrupt, resume, stop. Output: a normalized event stream (message, tool call, tool result, permission request, usage, completion). |
-| Capability declaration | Each runner declares streaming, steering, interrupt, resume, approval hooks, filesystem sandbox, and network sandbox. Unsupported controls are disabled in the UI, never faked. |
-| Built-in agents adapted to the interface | Builder, reviewer, and tester run through `Runner`. `ExecutionCoordinator` dispatches to a runner, not to agent functions directly. |
-| Session record extended | Stores the runner ID, native session ID, capability snapshot, and the run's event stream in the session store. This is an append-only migration in `schema.rs`. |
-| Card activity feed | Normalized runner events render on the card and in the session view. |
-| Native process host | A Tauri-side way to spawn and supervise long-lived runner processes, communicating over stdio JSON-RPC, with a stub in the web bridge. |
+| Capability declaration | Streaming, steering, interrupt, resume, approval hooks, native skills, filesystem sandbox, network sandbox. Unsupported controls are disabled in the UI. |
+| Process host in the Rust core | Spawns and supervises runner processes and streams their stdio to the webview. Runs survive a UI reload. This is the real replacement for the old "daemon". |
+| Claude Code runner | `claude -p` with streaming JSON input and output in the card's worktree. Follow-ups, interrupt, `--resume`, `--permission-mode`. Permission prompts become AgentOS permission requests. |
+| Coordinator dispatches to runners | `ExecutionCoordinator` starts a `RunnerSession` for a card instead of calling agent functions |
+| **Remove the model layer** (ADR-008) | Delete `providers/`, `inference/`, `cost/modelPricing.ts`, the model-calling agents, `skillAgentLoop`, LLM memory distillation, the Providers view, and the goal-entry model picker. Update the env example and docs. |
+| Card activity feed | Normalized runner events render on the card and in the session view |
+| Session record | Stores the runner ID, native session ID, capability snapshot, and event stream, through an append-only migration in `schema.rs` |
 
-**Exit criteria:** The existing built-in loop (plan → build → test → review → merge) passes end-to-end through the runner interface with no change in behavior. Capability flags drive the UI controls.
+**Exit criteria:** A card assigned to Claude Code runs in its worktree under the user's login, streams to the card, accepts a follow-up, can be interrupted, and resumes after an app restart. No code path calls a model API or reads an API key.
 
-### Sprint 15 — Editable plans and dispatch rules
+### Sprint 16 — Codex runner
+
+**PRD area:** 3. **Release test step:** 2.
+
+| Deliverable | Notes |
+|---|---|
+| Codex runner | `codex app-server` (structured events, steering, interruption, thread resume, approval requests), with `codex exec` as a fallback |
+| Approval mapping | Codex approval requests become AgentOS permission requests |
+| Capability conformance tests | A test suite runs each runner against the capabilities it declares |
+
+**Exit criteria:** Codex builds a card in its worktree, and its approval requests and output appear on the card. Conformance tests pass for both runners.
+
+### Sprint 17 — Role skills and the planner
+
+**PRD areas:** 1 and Role Skills. **Release test steps:** 1, 2, and 5.
+
+| Deliverable | Notes |
+|---|---|
+| Role skills | AgentOS-authored SKILL.md files: **planner**, **code reviewer**, **bug reviewer**, **tester** *(proposed: `skills/roles/`)* |
+| Skill injection | Uses the tool's native skill mechanism where it has one (Claude Code skills) and the session prompt otherwise. The approach for each runner is recorded (PRD open question 5). |
+| Assignee = runner + role | A card is assigned a runner and, optionally, a role skill. The user's own skills can be bound the same way. |
+| Optional planner | When it's enabled, goal entry starts a read-only session with the planner skill on the chosen tool. Its structured output is validated and becomes draft cards. When it's off, the user writes the cards. |
+| Reviewer findings | Code reviewer and bug reviewer output is parsed into findings linked to the diff and the card |
+
+**Exit criteria:** Release test step 1 passes with the planner on Claude Code or Codex. A code reviewer session on a card produces findings that appear on the card.
+
+### Sprint 18 — Editable plans and dispatch rules
 
 **PRD areas:** 1 and 2. **Release test step:** 1.
 
 | Deliverable | Notes |
 |---|---|
 | Card editing | Edit the title, criteria, and dependencies. Split, reorder, or delete a card. Every change writes graph mutations and events. |
-| Assignee model | Assign a card to a runner or to a human. Human cards appear on the same board, with manual completion. |
-| Blocked-by explanation | A card names the unfinished prerequisites that block it. |
+| Human assignees | A card can be assigned to a person, appears on the same board, and is completed manually |
+| Blocked-by explanation | A card names the unfinished prerequisites that block it |
 | One dispatch rule for everything | Manual Run and auto-run share the same dependency check. Today a manual run can bypass it. |
-| Review before start | The goal flow lets the user edit the proposed cards before any card starts. |
+| Review before start | No card starts until the user accepts the plan |
 
-**Exit criteria:** Release test step 1 passes. A manual run of a blocked card is refused and names its prerequisite.
+**Exit criteria:** The user can rework a planner draft fully before starting. A manual run of a blocked card is refused and names its prerequisite.
 
-### Sprint 16 — Claude Code session adapter
-
-**PRD area:** 3. **Release test steps:** 2 and 5.
-
-| Deliverable | Notes |
-|---|---|
-| Claude Agent SDK runner | Streaming-input session, follow-up messages, interrupt, and resume by session ID. Runs in a Node sidecar hosted by the Sprint 14 process host. |
-| Permission bridge | SDK permission callbacks become AgentOS permission requests. The interim UI resolves them, and Sprint 19 moves them to the inbox. |
-| Usage reporting | Tokens and cost reported to the existing cost rollups where the SDK provides usage. |
-| Worktree binding | The session's working directory is the card's worktree. |
-
-**Exit criteria:** A Claude Code session runs as a card's reviewer or builder, streams to the card, accepts a follow-up, can be interrupted, and resumes after an app restart.
-
-### Sprint 17 — Codex session adapter
-
-**PRD area:** 3. **Release test step:** 2.
-
-| Deliverable | Notes |
-|---|---|
-| Codex App Server runner | Structured events, turn steering, interruption, thread resume, and approval requests, spoken over the Sprint 14 process host. |
-| Approval mapping | Codex approval requests become AgentOS permission requests. |
-| Capability parity check | A test suite runs each runner against the capabilities it declares. |
-
-**Exit criteria:** Codex builds a card in its worktree, and its approval requests and output show up on the card. The capability tests pass for all runners.
-
-### Sprint 18 — Reproducible workspaces
+### Sprint 19 — Reproducible workspaces
 
 **PRD area:** 6. **Release test steps:** 2 and 4.
 
 | Deliverable | Notes |
 |---|---|
-| Repo and base-commit binding | Each project is bound to one repository. Each run records its worktree path and base commit. |
-| Per-repo commands | Setup, test, and preview commands are stored on the project and used by test runs and runners. |
-| Port allocation | Each workspace gets a port range so previews can run side by side. |
-| Sandbox enforcement | The runner's own sandbox is used where declared, and an OS sandbox otherwise. The chosen approach is recorded as an ADR (PRD open question 2). |
-| Worktree recovery | On boot, worktrees are reconciled against the store, and orphaned or missing ones are flagged. |
+| Base commit per run | Each run records its worktree path and base commit |
+| Per-repo commands | Setup, test, and preview commands are stored on the project and given to runners and the tester skill. This replaces the hardcoded `npm test`. |
+| Port allocation | Each workspace gets a port range so previews can run side by side |
+| Sandbox enforcement | Use the runner's own sandbox where declared (Claude Code permission modes, Codex sandbox), and an OS sandbox otherwise. The choice is recorded as an ADR (PRD open question 2). |
+| Worktree recovery | On boot, worktrees are reconciled against the store, and orphaned or missing ones are flagged |
 
 **Exit criteria:** Two cards run tests in separate worktrees without port or file collisions. A run's base commit is visible on the card.
 
-### Sprint 19 — Governance enforcement and the supervisor inbox
+### Sprint 20 — Governance enforcement and the supervisor inbox
 
 **PRD area:** 4. **Release test step:** 3.
 
 | Deliverable | Notes |
 |---|---|
-| Permission preview | Shows what the selected runner can read, write, run, and reach over the network, before dispatch. |
-| Layered policy | Project policy sets the baseline, a task can only make it stricter, and the policy is merged with the governance mode. |
-| Enforcement check | Dispatch is blocked when a runner can't enforce a required restriction, and the card shows why. |
-| Supervisor inbox | One queue for questions, plan proposals, permission requests, and merge approvals from every card and runner. The `PermissionEscalationModal` path is folded in. |
+| Permission preview | Shows what the selected runner can read, write, run, and reach over the network, before dispatch |
+| Layered policy | Project policy sets the baseline, a task can only make it stricter, and the policy is merged with the governance mode. It is translated into each runner's own permission flags. |
+| Enforcement check | Dispatch is blocked when a runner can't enforce a required restriction, and the card shows why |
+| Supervisor inbox | One queue for runner questions, permission requests, planner proposals, and merge approvals. `PermissionEscalationModal` is folded in. |
 | Decision log and recheck | Every decision is stored as an event. A delayed approval is checked against the current target before it runs. |
 
-**Exit criteria:** Release test step 3 passes with a real Codex or Claude permission request. A runner without sandbox support is blocked from a card that requires one.
+**Exit criteria:** Release test step 3 passes with a real Claude Code or Codex permission request. A runner that can't sandbox is blocked from a card that requires a sandbox.
 
-### Sprint 20 — Context packets, handoffs, and restart recovery
+### Sprint 21 — Context packets, handoffs, and restart recovery
 
 **PRD area:** 5. **Release test steps:** 4 and 5.
 
 | Deliverable | Notes |
 |---|---|
-| Context packet | Each run saves the exact context it was given: project brief, repo rules, criteria, decisions, recalled memory, skills, and upstream artifacts. It can be viewed on the card. |
-| Handoff | The next card's runner receives the commit or diff, test results, and open questions from the cards it depends on. |
-| Interrupt and retry continuity | History and worktree state are kept through interruption, retry, and a change of provider. |
-| Restart recovery | After closing and reopening the app, cards, sessions (resumed where supported), worktrees, and pending inbox items are all restored. |
+| Context packet | Each run saves the exact context it was given: project brief, repo rules (`AGENTS.md`, `CLAUDE.md`), criteria, decisions, recalled memory, skills, and upstream artifacts. It can be viewed on the card. |
+| Handoff | The next card's runner receives the commit or diff, test results, and open questions from the cards it depends on |
+| Interrupt and retry continuity | History and worktree state are kept through interruption, retry, and a change of runner |
+| Restart recovery | After closing and reopening the app, cards, sessions (resumed where supported), worktrees, and pending inbox items are all restored |
 
 **Exit criteria:** Release test steps 4 and 5 pass, up to the point where the reviewer starts with the correct handoff.
 
-### Sprint 21 — Review and verification on the card
+### Sprint 22 — Review and verification on the card
 
 **PRD area:** 7. **Release test step:** 5.
 
 | Deliverable | Notes |
 |---|---|
-| Evidence linked to criteria | Diffs and test results attach to the acceptance criteria they satisfy. |
-| Line-level feedback | Review comments on diff lines, sent back to the builder session as a revision request. |
-| Revision-bound approval | An approval records the exact commit or diff hash. If the patch changes, the card goes back to review. |
-| Merge from the board | `mergeAfterApproval` merges only the approved revision. |
+| Evidence linked to criteria | Diffs, test results, and reviewer findings attach to the acceptance criteria they cover |
+| Line-level feedback | Review comments on diff lines, from people or reviewer skills, sent back to the builder session as a revision request |
+| Revision-bound approval | An approval records the exact commit. If the patch changes, the card goes back to review. |
+| Merge from the board | Merges only the approved commit |
 
 **Exit criteria:** Changing a patch after approval clears the approval. Merging lands exactly the reviewed revision.
 
-### Sprint 22 — First release hardening
+### Sprint 23 — First release hardening
 
 | Deliverable | Notes |
 |---|---|
-| End-to-end release test | Scripted where possible, plus a manual checklist with real Codex and Claude Code. |
-| Tauri build in CI | At least one platform, which closes the "CI does not build Tauri" known issue. |
-| Docs | README, ARCHITECTURE, and AGENTS.md updated for runners, inbox, and handoffs. |
+| End-to-end release test | A manual checklist with real Claude Code and Codex logins, plus scripted checks where possible |
+| Tauri build in CI | At least macOS. This closes the "CI does not build Tauri" known issue. |
+| Docs | README, ARCHITECTURE, and AGENTS.md updated for runners, role skills, the inbox, and handoffs |
 
 **Exit criteria:** All of the PRD's [first-release success criteria](PRD.md#first-release-success-criteria) are met.
 
@@ -182,8 +203,9 @@ Starts after the first release. Not yet broken into sprints.
 | Item | PRD area | Notes |
 |---|---|---|
 | Live agent collaboration | 8 | Two sessions on one card, a durable message relay, a cap on automatic turns, and escalation to the inbox |
-| Bounded parallel execution | 2 | Lifts the coordinator's one-task-at-a-time limit, with concurrency, retry, time, and spend limits, plus stale-base and conflict warnings |
-| Checkpoint and reassign | 3 and 5 | Hand partial work to a different agent. Import a Codex or Claude session started outside AgentOS. |
+| Bounded parallel execution | 2 | Lifts the coordinator's one-task-at-a-time limit, with concurrency, retry, and time limits, plus stale-base and conflict warnings |
+| More runners | 3 | Other agentic coding tools that can run headless and stream output |
+| Checkpoint and reassign | 3 and 5 | Hand partial work to a different tool. Import a Claude Code or Codex session started outside AgentOS. |
 | Plan change review | 1 | Planner-proposed splits, dependencies, and follow-ups shown as changes the user accepts or rejects |
 | Preview and verification artifacts | 7 | Built-in previews. Selected UI element, console error, screenshot, or recording tied to a build. |
 | Merge queue | 7 | Test approved revisions against the latest target, and test related branches together |
@@ -197,9 +219,9 @@ Starts after the first release. Not yet broken into sprints.
 | Issue and PR intake (GitHub, Linear) | 1 |
 | Reusable workflows and recurring maintenance | 1 and 2 |
 | Project decision log, activity digests, session retrospectives | 5 |
-| Replay of external sessions, and branch-point exploration | 9 |
-| Budgets, alerts, cost-aware routing | 9 |
-| MCP tools through skills | Skills |
+| Replay of runner sessions, and branch-point exploration | 9 |
+| Time and usage limits per card and project | 9 |
+| Editing and sharing role skills, MCP tools through skills | Role Skills |
 | Memora integration | 5 and 9 |
 | Graph queries, and a shared workspace for several agents | 2 and 6 |
 
@@ -212,10 +234,11 @@ Phase C (Sprints 10–12) shipped replay, memory, and the skills executor. Its o
 | Open Phase C item | Moved to |
 |---|---|
 | Observatory consolidation (unified graph-centric dashboard) | Replaced by the board-first shell (Sprint 13) |
-| Concurrent session scale and worktree lifecycle cleanup | Cleanup: Sprint 18. Concurrency: Next, *Bounded parallel execution*. |
+| Concurrent session scale and worktree lifecycle cleanup | Cleanup: Sprints 14 and 19. Concurrency: Next, *Bounded parallel execution*. |
 | MCP tool integration through skills | Later |
 | Replay branch exploration | Later |
 | Vector search for memory | Dropped until recall quality calls for it |
+| Skills executor's own agent loop (`skillAgentLoop`) | Removed in Sprint 15 (ADR-008). Skills are injected into runner sessions instead. |
 
 ---
 
@@ -228,7 +251,7 @@ These are out of scope under the PRD's [constraints](PRD.md#constraints):
 | Remote and cloud runners | Local-first, with a focus on solo developers |
 | Enterprise multi-tenancy, SSO, org admin, billing | The audience is solo developers and small teams |
 | A full plugin sandbox runtime | Skills and runners cover extensibility |
-| Required cloud services | Cloud model APIs and hosted agents stay optional |
+| Model APIs, API keys, local model serving | AgentOS is a harness (ADR-008) |
 
 They may be revisited if the community asks for them. They aren't on the path to the first release.
 
@@ -238,15 +261,16 @@ They may be revisited if the community asks for them. They aren't on the path to
 
 | PRD capability area | First release | Next | Later |
 |---|---|---|---|
-| 1 Planning and the Board | S13 shell, S15 editable plans | Plan change review | Intake, workflows |
-| 2 Execution Graph and Scheduling | S15 dispatch rules | Bounded parallel execution | Graph queries |
-| 3 Agent Sessions and Runners | S14 interface, S16 Claude Code, S17 Codex | Checkpoint and reassign, session import, ACP | — |
-| 4 Governance and Inbox | S19 | Scoped grants | Governance audit in replay |
-| 5 Shared Context and Handoffs | S20 | Handoff on reassign | Decision log, digests, Memora |
-| 6 Workspaces | S18 | Previews | Shared workspaces |
-| 7 Review, Verification, Merge | S21 | Merge queue, verification artifacts | Coverage and security checks |
+| 1 Planning and the Board | S13 shell, S17 planner skill, S18 editable plans | Plan change review | Intake, workflows |
+| 2 Execution Graph and Scheduling | S18 dispatch rules | Bounded parallel execution | Graph queries |
+| 3 Agent Sessions and Runners | S15 interface, process host, Claude Code. S16 Codex. | More runners, checkpoint and reassign, ACP | — |
+| 4 Governance and Inbox | S20 | Scoped grants | Governance audit in replay |
+| 5 Shared Context and Handoffs | S21 | Handoff on reassign | Decision log, digests, Memora |
+| 6 Workspaces | S14 repo binding, S19 | Previews | Shared workspaces |
+| 7 Review, Verification, Merge | S14 merge fix, S22 | Merge queue, verification artifacts | Coverage and security checks |
 | 8 Live Agent Collaboration | — | Two-session relay | Cross-card coordination |
-| 9 Observability, Replay, Cost | Runner usage in S16 and S17 | — | External replay, budgets |
+| 9 Observability, Replay, Cost | Runner-reported usage (S15, S16) | — | Runner-session replay, limits |
+| Role Skills | S17 | — | Skill editing and sharing, MCP |
 
 ---
 
@@ -254,31 +278,31 @@ They may be revisited if the community asks for them. They aren't on the path to
 
 ```mermaid
 flowchart LR
-  S13[S13 Board-first shell] --> S14[S14 Runner interface]
-  S13 --> S15[S15 Editable plans]
-  S14 --> S16[S16 Claude Code adapter]
-  S14 --> S17[S17 Codex adapter]
-  S14 --> S18[S18 Workspaces]
-  S16 --> S19[S19 Governance + inbox]
-  S17 --> S19
-  S18 --> S19
-  S16 --> S20[S20 Context + handoffs]
-  S17 --> S20
-  S15 --> S20
-  S20 --> S21[S21 Review on card]
-  S19 --> S22[S22 Release hardening]
-  S21 --> S22
-  S22 --> R[First Release]
+  S13[S13 Board-first shell] --> S14[S14 Real on a laptop]
+  S14 --> S15[S15 Runners + Claude Code]
+  S14 --> S18[S18 Editable plans]
+  S15 --> S16[S16 Codex]
+  S15 --> S17[S17 Role skills + planner]
+  S15 --> S19[S19 Workspaces]
+  S16 --> S20[S20 Governance + inbox]
+  S19 --> S20
+  S17 --> S21[S21 Context + handoffs]
+  S18 --> S21
+  S21 --> S22[S22 Review on card]
+  S20 --> S23[S23 Release hardening]
+  S22 --> S23
+  S23 --> R[First Release]
 ```
 
 ### Risks
 
 | Risk | Mitigation |
 |---|---|
-| The Claude Agent SDK needs Node, but the Tauri webview can't spawn processes | The Sprint 14 process host runs a Node sidecar. It is prototyped early in Sprint 14. |
-| Runner APIs (Codex App Server, Agent SDK) change | Adapters are kept thin behind `Runner`, and the capability tests in Sprint 17 catch drift. |
-| No portable OS sandbox across macOS and Linux | Ship on one platform first, and block dispatch where enforcement is missing (PRD principle 4). |
-| Subscription-billed runners don't report per-token cost | Report usage where available, and show "not metered" otherwise (PRD open question 5). |
+| CLI output formats (`claude` stream JSON, `codex app-server`) change between versions | Keep adapters thin behind `Runner`, record the CLI version on each session, and run conformance tests (S16) |
+| A tool isn't installed or isn't logged in | The environment check (S14) shows it as unavailable with the fix command, and cards can't be assigned to it |
+| Between S14 and S15 there's no way to execute a card, because the model layer goes away as the Claude Code runner arrives | Do S14 and S15 back to back, and keep `main` buildable throughout |
+| No portable OS sandbox across macOS and Linux | Prefer the runners' own sandboxes, ship macOS first, and block dispatch where enforcement is missing (PRD principle 6) |
+| Plan quality depends on the tool chosen for the planner | Validate planner output strictly, and treat it as a draft the user edits (S17, S18) |
 
 ---
 
@@ -296,7 +320,7 @@ Sprint records as written when each sprint shipped. File references are from tha
 
 **Phase A (Sprints 1–4):** Made the task graph the source of truth and added durable local storage.
 
-**Phase B (Sprints 5–9):** A real built-in agent loop covering plan, build, test, review, and merge, plus governance modes and cost accounting.
+**Phase B (Sprints 5–9):** An agent loop covering plan, build, test, review, and merge, with agents that called model APIs directly, plus governance modes and cost accounting. The model-calling parts are removed in Sprint 15 ([ADR-008](ADRs.md#adr-008-harness-only-no-model-api-calls-roles-are-skills)). The graph, worktree, test-parsing, fix-spawn, and merge pieces stay.
 
 **Phase C (Sprints 10–12):** Replay, memory, and the skills executor. See [Phase C close-out](#phase-c-close-out).
 

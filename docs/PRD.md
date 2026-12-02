@@ -2,7 +2,9 @@
 
 **A local-first desktop harness for planning and supervising software work across coding agents.**
 
-The user describes an outcome, edits a proposed plan on a Kanban board, assigns small tasks to Codex, Claude Code, AgentOS's built-in agents, or themselves, and decides when the resulting changes are ready to merge. AgentOS owns the plan, the shared context, the permissions, and the execution history. The agents do the work.
+The user describes an outcome, edits a proposed plan on a Kanban board, assigns small tasks to Claude Code, Codex, other agentic coding tools, or themselves, and decides when the resulting changes are ready to merge. AgentOS owns the plan, the shared context, the permissions, and the execution history. The agents do the work.
+
+**AgentOS is a harness. It never calls a model API and never asks for an API key.** All work, including planning and review, runs in the coding tools already installed on the user's laptop, under the user's own login for each tool.
 
 This document is the product spec. The rationale and competitive research behind it are in [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md). The current implementation status is in [GAP_ANALYSIS.md](GAP_ANALYSIS.md), and the build sequence is in [ROADMAP.md](ROADMAP.md).
 
@@ -12,6 +14,8 @@ This document is the product spec. The rationale and competitive research behind
 > 3. **The user talks to agents when they need to.** Sessions stream, accept follow-ups, and can be interrupted. Supervision covers both outcomes and conversations.
 >
 > The 15 pillars are now grouped into nine capability areas. [Pillar mapping](#appendix-pillar-mapping) shows where each one went.
+>
+> **Amended 2026-12-02: harness only.** AgentOS has no built-in model layer. The planner, code reviewer, bug reviewer, and tester are **role skills** that AgentOS writes and injects into a session of the user's own coding tool. Ollama, the provider registry, and API keys are removed. See [ADR-008](ADRs.md#adr-008-harness-only-no-model-api-calls-roles-are-skills).
 
 ---
 
@@ -23,7 +27,7 @@ This document is the product spec. The rationale and competitive research behind
 | Codex, Claude Code | Inside a terminal or app session | One conversation at a time |
 | **AgentOS** | **Above the sessions** | **A plan of many small tasks across several agents and a human** |
 
-AgentOS is not another coding agent and not a chat wrapper. It sits above the agents and keeps the plan, dependencies, permissions, context, evidence, and merge decisions in one durable, local place.
+AgentOS is not another coding agent and not a chat wrapper. It sits above the agents and keeps the plan, dependencies, permissions, context, evidence, and merge decisions in one durable, local place. It works like Devin Desktop, but it is built for **several agents working at once**, with the work broken down and supervised by a person on the board.
 
 **Agents execute. The user decides.**
 
@@ -33,12 +37,14 @@ AgentOS is not another coding agent and not a chat wrapper. It sits above the ag
 
 1. **The board is where work happens. The graph is the record.** Every task is a graph node, and every dependency is an edge. The board, list, session, and timeline views are projections of that graph and the event log. No view keeps its own copy of the work.
 2. **Small, verifiable cards.** Plans break down into cards that one agent can finish and one reviewer can check against explicit acceptance criteria.
-3. **Bring your own agents.** Codex, Claude Code, and the built-in agents sit behind one session interface. Each runner reports what it can actually do (stream, steer, interrupt, resume, enforce sandboxing), and AgentOS adapts to that.
-4. **Governance is enforced, not displayed.** Permissions are checked before dispatch and again before execution. If a runner can't enforce a restriction a task requires, the task doesn't run on that runner.
-5. **Nothing is lost on restart.** Cards, sessions, worktrees, approvals, and handoff context survive closing the app, a crash, and a switch of provider.
-6. **Approvals bind to exact revisions.** A review approves a specific commit or diff. If the patch changes, it goes back to review.
-7. **Local-first.** Desktop app, SQLite, local repositories, and no required cloud account. Local models through Ollama stay supported.
-8. **Provenance by default.** Any merged change can be traced back to its card, criteria, session, context, review, and approval.
+3. **Bring your own agents.** Claude Code, Codex, and other agentic coding tools sit behind one session interface. Each runner reports what it can actually do (stream, steer, interrupt, resume, enforce sandboxing), and AgentOS adapts to that.
+4. **No API keys, no model calls.** AgentOS drives tools the user has already installed and logged into. It adds no billing and stores no credentials.
+5. **Roles are skills.** Planning, code review, bug review, and testing are skills that AgentOS provides and injects into a runner session. Any tool can play any role.
+6. **Governance is enforced, not displayed.** Permissions are checked before dispatch and again before execution. If a runner can't enforce a restriction a task requires, the task doesn't run on that runner.
+7. **Nothing is lost on restart.** Cards, sessions, worktrees, approvals, and handoff context survive closing the app, a crash, and a switch of provider.
+8. **Approvals bind to exact revisions.** A review approves a specific commit or diff. If the patch changes, it goes back to review.
+9. **Local-first.** Desktop app, SQLite, and local repositories. AgentOS itself needs no account. The tools it runs use whatever accounts the user already has.
+10. **Provenance by default.** Any merged change can be traced back to its card, criteria, session, context, review, and approval.
 
 ---
 
@@ -50,8 +56,9 @@ AgentOS is not another coding agent and not a chat wrapper. It sits above the ag
 | **Card** | A task node in the graph, shown on the board. It holds acceptance criteria, assignee, dependencies, worktree, run history, and evidence. |
 | **Epic** | A parent node that groups cards. |
 | **Dependency** | A graph edge. The downstream card can't start until its prerequisite is done. |
-| **Assignee** | Who owns a card: a runner (Codex, Claude Code, built-in builder, reviewer, or tester) or a human. |
-| **Runner** | An adapter that executes a card through a specific agent. It declares its capabilities. |
+| **Assignee** | Who owns a card: a runner, optionally with a role skill, or a human. |
+| **Runner** | An adapter for one installed coding tool (Claude Code, Codex, …). It starts sessions under the user's own login and declares its capabilities. |
+| **Role skill** | A SKILL.md that AgentOS provides for a job, such as planner, code reviewer, bug reviewer, or tester. It is injected into a runner session. |
 | **Session** | One live or past run of a runner on a card. It has a native session ID where the runner provides one. |
 | **Supervisor inbox** | A single queue of questions, plan proposals, and approval requests waiting on the user. |
 | **Context packet** | The exact context given to a run: project brief, repo rules, criteria, relevant decisions, and upstream artifacts. |
@@ -66,8 +73,8 @@ A developer enters:
 
 > Add CSV export to the reports page. It has to handle 100k-row exports without timing out.
 
-1. **Plan.** The planner proposes an epic and cards with criteria and dependencies, for example **Build CSV export → Test large exports → Review patch**.
-2. **Edit.** The user splits, reorders, and rewrites cards, then assigns *Build* to Codex, *Review* to Claude Code, and keeps one card for themselves.
+1. **Plan.** If the planner is enabled, AgentOS starts a read-only session of the user's chosen tool with the planner skill. The session proposes an epic and cards with criteria and dependencies, for example **Build CSV export → Test large exports → Review patch**. Otherwise the user writes the cards.
+2. **Edit.** The user splits, reorders, and rewrites cards, then assigns *Build* to Codex, *Review* to Claude Code with the code reviewer skill, and keeps one card for themselves.
 3. **Dispatch.** Ready cards start in their own worktree off a recorded base commit. Cards whose dependencies aren't done yet show which prerequisite is blocking them.
 4. **Supervise.** The user watches the session stream on the card. Permission requests and questions arrive in the supervisor inbox, and the user answers, steers, or interrupts.
 5. **Verify.** Tests run, and their results attach to the card's criteria. A failed test creates a linked follow-up card.
@@ -87,7 +94,8 @@ Each area lists its purpose, what the first release requires, what comes later, 
 **Purpose.** Turn a goal into small, editable, dependency-aware cards, and give the user one place to manage them.
 
 **First release.**
-- Goal entry produces epics and cards. Each card has acceptance criteria, dependencies, and a suggested assignee.
+- Goal entry binds the project to a repository, chosen with the native folder picker and validated.
+- **Optional planner.** When it's enabled, a read-only runner session with the planner skill turns the goal into draft epics and cards, each with acceptance criteria, dependencies, and a suggested assignee. When it's off, the user writes the cards directly.
 - The user can create, edit, split, reorder, delete, and reassign cards before and during execution.
 - The board has four lanes (Backlog, In progress, Review & issues, Done), a list view, search, and a *Needs attention* filter.
 - A blocked card names the prerequisite that blocks it.
@@ -119,22 +127,24 @@ Each area lists its purpose, what the first release requires, what comes later, 
 
 ### 3. Agent Sessions and Runners
 
-**Purpose.** Run Codex, Claude Code, and the built-in agents as live, controllable sessions on a card.
+**Purpose.** Run the user's installed coding tools as live, controllable sessions on a card, under the user's own login for each tool.
 
 **First release.**
-- **Session adapters** for the Codex App Server and the Claude Agent SDK sit alongside the existing model completion interface used by the built-in agents.
+- **Claude Code runner.** Drives the `claude` CLI headlessly: streaming JSON input and output, follow-up messages, interrupt, resume by session ID, and permission modes.
+- **Codex runner.** Drives the `codex` CLI through `codex app-server` (structured events, steering, interruption, thread resume, approval requests), or `codex exec` where the app server isn't available.
+- **No model layer.** AgentOS makes no LLM calls itself. It holds no API keys, has no provider settings, and runs no local model server.
+- **Environment check.** Detects which tools are installed, their versions, and whether each is logged in. Tools that aren't ready are shown as unavailable, with the command to fix it.
 - A session launched from a card streams messages and tool activity into the card's activity feed.
 - The user can send follow-up instructions, interrupt the session, and resume it where the runner supports that.
 - AgentOS saves the native session ID and the full run history.
-- **Capability discovery.** Each runner declares what it supports: streaming, steering, interruption, resume, approval hooks, and filesystem and network sandboxing. The UI and policy engine use these declarations.
-- The built-in planner, builder, reviewer, and tester agents remain available. They're routed per role through the provider registry, with Ollama as the local default.
+- **Capability discovery.** Each runner declares what it supports: streaming, steering, interruption, resume, approval hooks, native skill support, and filesystem and network sandboxing. The UI and policy engine use these declarations.
 
 **Later.**
-- Evaluate ACP as a common protocol for more runners.
-- Import a Codex or Claude Code session started outside AgentOS into a card.
-- Checkpoint a session and reassign the card to a different agent.
+- More runners (any tool that can run headless and stream output), possibly through ACP.
+- Import a Claude Code or Codex session started outside AgentOS into a card.
+- Checkpoint a session and reassign the card to a different tool.
 
-**Non-goals.** Building another general-purpose coding agent. Hiding which agent did the work.
+**Non-goals.** Building a coding agent. Calling model APIs. Managing API keys or model billing. Hiding which tool did the work.
 
 ### 4. Governance and the Supervisor Inbox
 
@@ -236,18 +246,26 @@ Each area lists its purpose, what the first release requires, what comes later, 
 **First release.**
 - The append-only event log records planning, dispatch, session activity, permission decisions, reviews, tests, and merges.
 - The card shows the timeline for its sessions, and the project activity view shows the timeline for the whole project.
-- Token and cost totals for each session, card, and epic, where the runner reports usage.
+- Usage for each session, card, and epic as the runner reports it: run time and turn count always, and tokens or cost only when the tool provides them. AgentOS doesn't estimate prices.
 
 **Later.**
-- Step-through replay with a diff at each step, which already works for built-in runs, extended to external sessions.
+- Step-through replay with a diff at each step, extended to runner sessions.
 - Branch-point exploration ("what if the reviewer had rejected?").
-- Budgets and alerts, and cost-aware routing.
+- Time and usage limits per card and per project.
 
 **Non-goals.** Telemetry sent off the user's machine.
 
-### Skills
+### Role Skills
 
-SKILL.md skills stay supported. They bind to built-in agents at assignment time and are included in the context packet for external runners. Tools exposed through MCP skills are deferred. Community skills keep the core small.
+**Purpose.** Give any runner a defined job without AgentOS calling a model itself.
+
+**First release.**
+- AgentOS ships its own role skills as SKILL.md files: **planner**, **code reviewer**, **bug reviewer**, and **tester**.
+- A card's assignee is a runner plus, optionally, a role skill. AgentOS injects the skill into that session, using the tool's native skill mechanism where it has one and the session prompt otherwise.
+- The planner skill runs read-only and returns its plan in a structured format that AgentOS turns into draft cards. Reviewer skills return findings that AgentOS links to the diff and the card's criteria.
+- The user's own SKILL.md skills (from the repo or their skills directories) can be bound to cards the same way.
+
+**Later.** Editing role skills in the app, sharing them across projects, and MCP tools exposed through skills.
 
 ---
 
@@ -255,8 +273,8 @@ SKILL.md skills stay supported. They bind to built-in agents at assignment time 
 
 The first release ships when this end-to-end test passes on the desktop app with real providers:
 
-1. Enter a goal and edit the proposed cards before starting work.
-2. Assign implementation to Codex and review to Claude Code. The builder runs in an isolated worktree.
+1. Enter a goal for a chosen repository, let the planner skill propose cards, and edit them before any work starts.
+2. Assign implementation to Codex and review to Claude Code with the code reviewer skill. The builder runs in an isolated worktree.
 3. Resolve a real permission request from the supervisor inbox.
 4. Close and reopen AgentOS. The cards, worktree, and approval state are all recovered.
 5. Pass the implementation commit, diff, test results, and open questions to Claude Code. Approve and merge the exact reviewed revision from the board.
@@ -265,6 +283,7 @@ The release also requires:
 
 - Every board, list, session, and timeline view reads from the graph, the event log, or runtime projections.
 - Each runner's declared capabilities match its actual behavior, and missing capabilities are shown in the UI rather than faked.
+- No simulated surfaces remain in the desktop app, and AgentOS makes no model API calls and stores no API keys.
 - `npm run test`, `npm run typecheck`, and `npm run build` all pass, and the Tauri build is verified on at least one platform.
 
 ## Longer-Term Success Criteria
@@ -283,7 +302,8 @@ A developer can:
 
 - **Audience.** Solo developers and small teams. Not enterprise.
 - **License.** Apache 2.0.
-- **Local-first.** No required cloud account. Cloud providers are optional, and cloud runners are deferred.
+- **Local-first.** AgentOS needs no account. It runs the user's installed tools under their existing logins. Cloud runners are deferred.
+- **No API keys.** AgentOS never asks for, stores, or bundles model API keys, and never calls a model API directly.
 - **No enterprise scope.** No multi-tenant SaaS, SSO, org admin, or billing.
 - **Platform split.** Native features (git, worktrees, file writes, sandboxing, session adapters that spawn processes) need the Tauri desktop app. The browser preview uses an in-memory store and simulated bridges.
 
@@ -293,9 +313,8 @@ A developer can:
 
 | Integration | Role | Release |
 |---|---|---|
-| Codex App Server | Runner: structured events, steering, interruption, thread resume, approval requests | First |
-| Claude Agent SDK | Runner: streaming input, follow-ups, permission controls | First |
-| Ollama and cloud model APIs | Built-in agents through the provider registry | First (exists) |
+| Claude Code CLI (`claude`) | Runner: headless streaming JSON, follow-ups, resume, permission modes, native skills | First |
+| Codex CLI (`codex app-server` / `codex exec`) | Runner: structured events, steering, interruption, thread resume, approval requests | First |
 | ACP | Candidate common protocol for more runners | Evaluate |
 | GitHub and Linear | Issue and PR intake | Later |
 | Memora | Provenance and memory layer that reads the event log and graph through a stable API | Later |
@@ -304,11 +323,11 @@ A developer can:
 
 ## Open Questions
 
-1. **ACP or native adapters.** Should runners standardize on ACP now, or ship native Codex and Claude adapters first and add ACP later?
+1. **ACP or native adapters.** Should runners standardize on ACP now, or ship native Claude Code and Codex adapters first and add ACP later?
 2. **Sandbox mechanism.** When a runner can't sandbox itself, should AgentOS use the OS sandbox (macOS `sandbox-exec`, Linux namespaces), containers, or refuse the dispatch?
 3. **Who owns the board columns.** Do lanes come only from card state, or can the user add custom lanes that map onto states?
 4. **Human cards.** How does a human-owned card report completion and evidence: manual check-off, a linked commit, or both?
-5. **Cost for subscription runners.** How should cost be reported for runners that bill by subscription instead of by token?
+5. **Skill injection.** For tools without native skill support, is a prompt preamble enough, or should AgentOS write the skill into the worktree, for example into a project skills directory?
 
 ---
 
@@ -318,18 +337,18 @@ A developer can:
 |---|---|
 | 1 Project Planning | Area 1: Planning and the Board |
 | 2 Task Graph Engine | Area 2: Execution Graph and Scheduling |
-| 3 Agent Organization | Area 3: Agent Sessions and Runners (roles become assignees, and external runners are added) |
+| 3 Agent Organization | Area 3 and Role Skills (roles become skills run by the user's tools) |
 | 4 Worktree Runtime | Area 6: Workspaces |
 | 5 Execution Timeline | Area 9: Observability, Replay, and Cost |
 | 6 Replay Engine | Area 9 |
 | 7 Human Governance | Area 4: Governance and the Supervisor Inbox |
 | 8 Approval Gates | Areas 4 and 7 |
-| 9 Multi-Model Runtime | Area 3 (built-in agents) |
-| 10 Skills Framework | Skills |
+| 9 Multi-Model Runtime | Removed. Model choice belongs to each runner tool (ADR-008). |
+| 10 Skills Framework | Role Skills |
 | 11 Persistent Agent Memory | Area 5: Shared Context and Handoffs |
 | 12 Testing & Verification | Area 7: Review, Verification, and Merge |
-| 13 Cost Accounting | Area 9 |
-| 14 Local First | Design principle 7 and Constraints |
+| 13 Cost Accounting | Area 9 (usage as reported by each tool) |
+| 14 Local First | Design principle 9 and Constraints |
 | 15 Agent Observatory | Retired as a concept. Its views are now the board, card, session, and activity views. |
 
 ---

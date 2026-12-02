@@ -6,7 +6,9 @@
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![Version](https://img.shields.io/badge/version-2.1.0--alpha-orange.svg)](CHANGELOG.md)
 
-Describe an outcome. Edit the proposed plan on a Kanban board. Assign small cards to Codex, Claude Code, AgentOS's built-in agents, or yourself. Decide when the resulting changes are ready to merge.
+Describe an outcome. Edit the proposed plan on a Kanban board. Assign small cards to Claude Code, Codex, other agentic coding tools, or yourself. Decide when the resulting changes are ready to merge.
+
+**AgentOS is a harness.** It runs the coding tools you already have installed, under your own login for each one. It never calls a model API and never asks for an API key.
 
 AgentOS owns the plan, the shared context, the permissions, and the execution history. The agents do the work. **Agents execute. You decide.**
 
@@ -22,30 +24,33 @@ AgentOS owns the plan, the shared context, the permissions, and the execution hi
 | Codex, Claude Code | Inside a terminal or app session | One conversation at a time |
 | **AgentOS** | **Above the sessions** | **A plan of many small tasks across several agents and you** |
 
-AgentOS isn't another coding agent and isn't a chat wrapper. It keeps the plan, dependencies, permissions, context, evidence, and merge decisions in one durable, local place.
+AgentOS isn't another coding agent and isn't a chat wrapper. It works like Devin Desktop, but it's built for several agents at once, with the work broken down and supervised by you on the board. It keeps the plan, dependencies, permissions, context, evidence, and merge decisions in one durable, local place.
 
 ---
 
 ## Current Status
 
-**v2.2 Alpha.** Sprints 1–12 have shipped. Sprint 13 (the board-first shell) is done, and the **first release** (Sprints 14–22) is next. See [docs/ROADMAP.md](docs/ROADMAP.md).
+**v2.2 Alpha. Not yet usable for real work.** Sprints 1–13 have shipped the store, graph, and board. The **first release** (Sprints 14–23) turns AgentOS into a working harness on your laptop. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
-**Works today** (desktop, `npm run dev`):
+**Works today:**
 - Kanban board as the main view, with four lanes, a list view, search, and a *Needs attention* filter
-- Goal → LLM planner → epics and cards with acceptance criteria and dependencies, saved to SQLite
-- Built-in builder, test-writer, and reviewer agents (Ollama, OpenAI, Anthropic) running in real git worktrees
-- Failed tests and review rejections create linked fix cards. Approving a card merges it and cleans up the worktree.
-- Governance modes (Manual, Assisted, Autonomous, Full Auto), token cost rollups, step-through replay, per-project memory, and SKILL.md skills
+- Projects, cards, and dependencies saved in a local SQLite task graph, with an append-only event log
+- Real git worktrees, diffs, and allowlisted commands on desktop
+- Step-through replay, per-project memory, and SKILL.md discovery
 
-**Not yet** (first release; details in the [gap analysis](docs/GAP_ANALYSIS.md)):
-- Codex and Claude Code as live sessions on a card
-- Editing, splitting, and reassigning cards, including assigning them to a person
+**Don't rely on yet:**
+- **Approving a card loses the agent's work.** Changes are never committed before the merge, and the worktree is then force-removed. Sprint 14 fixes this.
+- **The current agents call model APIs** with build-time API keys. They're being removed in favor of runners for your installed tools (Sprint 15).
+- **The Runtime view is simulated.** The daemon, connection, sandbox, and terminal status are fake. Sprint 14 replaces them with real checks.
+
+**Coming in the first release:**
+- Claude Code and Codex as live sessions on a card, under your own logins
+- Role skills (planner, code reviewer, bug reviewer, tester) that run inside those tools
+- Editing, splitting, and reassigning cards, including assigning them to yourself
 - An enforced permission policy and a supervisor inbox
 - Handoffs between agents and recovery after a restart
 - Per-project workspaces with a base commit, commands, ports, and a sandbox
 - Approvals tied to the exact reviewed revision
-
-Some controls are still simulated, as listed in [Known Limitations](#known-limitations). The first release removes them or makes them real.
 
 > **Requires Rust to build in desktop mode.** See [Desktop Setup](#desktop-setup) below.
 
@@ -60,8 +65,8 @@ Some controls are still simulated, as listed in [Known Limitations](#known-limit
 
 ## How It Works
 
-1. **Plan.** Describe a goal. The planner proposes epics and small cards with criteria and dependencies.
-2. **Edit.** Adjust the cards and assign each one to an agent or a person. *(Editing comes in Sprint 15.)*
+1. **Plan.** Pick a repository and describe a goal. If the planner is on, a read-only session of your chosen tool runs the planner skill and proposes epics and small cards with criteria and dependencies. Otherwise you write the cards.
+2. **Edit.** Adjust the cards and assign each one to a tool (optionally with a role skill, such as code reviewer) or to yourself. *(Editing comes in Sprint 18.)*
 3. **Run.** Ready cards run in their own git worktree. Blocked cards wait for their prerequisites.
 4. **Supervise.** Watch the session on the card and answer the agent's questions and permission requests.
 5. **Verify.** Tests run, and failures become linked follow-up cards.
@@ -75,11 +80,13 @@ Every step is recorded in an append-only event log, so any change can be replaye
 
 - **The board is where work happens. The graph is the record.** Every view is a projection of the task graph and the event log.
 - **Small, verifiable cards.** One agent can finish a card, and one reviewer can check it against explicit criteria.
-- **Bring your own agents.** Codex, Claude Code, and the built-in agents sit behind one interface that declares what each can actually do.
+- **Bring your own agents.** Claude Code, Codex, and other coding tools sit behind one interface that declares what each can actually do.
+- **No API keys, no model calls.** AgentOS drives the tools you've already installed and logged into.
+- **Roles are skills.** Planner, code reviewer, bug reviewer, and tester are skills injected into a tool's session.
 - **Governance is enforced, not displayed.** If a runner can't enforce a required restriction, the card doesn't run on it.
 - **Nothing is lost on restart.** Cards, sessions, worktrees, and approvals persist locally.
 - **Approvals bind to exact revisions.** What you reviewed is what merges.
-- **Local-first.** SQLite, local repositories, optional cloud providers, and Ollama supported.
+- **Local-first.** SQLite, local repositories, and the tools on your machine.
 - **Honest about what's real.** Simulated behavior is labeled, never presented as real.
 
 ---
@@ -91,12 +98,12 @@ Every step is recorded in an append-only event log, so any change can be replaye
 | **Project** | A goal bound to a repository, with its own policy and board |
 | **Card** | A task node in the graph, with criteria, assignee, dependencies, worktree, runs, and evidence |
 | **Dependency** | A graph edge. The downstream card waits for its prerequisite. |
-| **Runner** | An agent adapter: built-in (planner, builder, test-writer, reviewer), Codex, or Claude Code *(external runners are planned)* |
+| **Runner** | An adapter for one installed coding tool (Claude Code, Codex, …), run under your own login *(Sprints 15–16)* |
+| **Role skill** | A SKILL.md that AgentOS provides (planner, code reviewer, bug reviewer, tester), injected into a runner session *(Sprint 17)* |
 | **Session** | One run of a runner on a card |
 | **Worktree** | An isolated git worktree under `.agentos/worktrees/` for each run |
 | **Governance mode** | Manual, Assisted (default), Autonomous, or Full Auto: what can run without your approval |
 | **Supervisor inbox** | A single queue of agent questions and approval requests *(planned)* |
-| **Provider** | A model backend for the built-in agents (Ollama, OpenAI, Anthropic) |
 
 ---
 
@@ -108,8 +115,8 @@ React UI (board · card · session · activity · review · replay)
 Runtime singletons
    TaskGraphEngine · ExecutionCoordinator · OrchestratorRuntime · RuntimeEngine
    │
-Agents · inference/providers · memory · skills · cost · replay · governance
-   │
+Runners (Claude Code, Codex) + role skills · memory · replay · governance
+   │   (runners planned: S15–S17; today's model-calling agents are being removed)
 getLocalStore() → SQLite (desktop) | in-memory (web)
 getDesktopBridge() → Tauri (git, worktrees, commands, files) | Web (simulated)
 ```
@@ -150,7 +157,7 @@ npm run tauri:build # desktop release build
 
 ### Environment
 
-Copy `.env.example` to `.env` for provider configuration. Ollama (`OLLAMA_BASE_URL`) is the local default. `ANTHROPIC_API_KEY` and `OPENAI_API_KEY` are optional. No keys are needed for the demo project.
+None. AgentOS uses no API keys or environment variables. Install the coding tools you want to use and sign in with their own CLIs (for example `claude`, then `codex login`). AgentOS runs them under those logins.
 
 ---
 
@@ -168,7 +175,7 @@ Copy `.env.example` to `.env` for provider configuration. Ollama (`OLLAMA_BASE_U
 npm run dev
 ```
 
-This launches the native window with SQLite persistence, real worktrees, allowlisted command execution, live git diffs, and Ollama detection. Use `npm run dev:web` for a browser-only preview without persistence.
+This launches the native window with SQLite persistence, real worktrees, allowlisted command execution, and live git diffs. Use `npm run dev:web` for a browser-only preview without persistence.
 
 ---
 
@@ -176,16 +183,18 @@ This launches the native window with SQLite persistence, real worktrees, allowli
 
 | Limitation | Notes |
 |---|---|
-| No Codex or Claude Code sessions yet | Only the built-in agents run. Sprints 14, 16, and 17. |
-| Cards can't be edited after planning | Sprint 15. Auto-run can also start cards before you review the plan. |
-| A manual Run skips the dependency check | Sprint 15 |
-| One card runs at a time | Parallel execution is planned after the first release |
-| Session pause, takeover, and inject are simulated | They don't affect a real run. Sprint 14. |
-| Permissions panel and sandbox status aren't enforced | The Rust command allowlist is the only real enforcement. Sprints 18 and 19. |
-| Repo path is global, not stored per project | Sprint 18 |
-| Approvals aren't tied to a revision | Sprint 21 |
-| Background daemon is a browser singleton | The process host arrives with the runners (Sprint 14) |
-| CI doesn't build Tauri | Sprint 22 |
+| **Approving a card loses the agent's work** | Changes aren't committed before the merge, and the worktree is force-removed afterwards. The merge also switches your checked-out branch. Sprint 14. |
+| Runtime view is simulated | The daemon, connection, sandbox, mount, and terminal are fake. Sprint 14. |
+| Current agents call model APIs with API keys | Being removed. Claude Code and Codex runners arrive in Sprints 15 and 16. |
+| No Claude Code or Codex sessions yet | Sprints 15 and 16 |
+| No role skills yet | Sprint 17 |
+| Cards can't be edited after planning | Sprint 18. Auto-run can also start cards before you review the plan. |
+| A manual Run skips the dependency check | Sprint 18 |
+| One card runs at a time, inside the window | Runs move to the app's Rust core in Sprint 15. Parallel execution comes after the first release. |
+| Permissions panel isn't enforced | The Rust command allowlist is the only real enforcement. Sprints 19 and 20. |
+| Repo path is global, not stored per project | Sprint 14 |
+| Approvals aren't tied to a revision | Sprint 22 |
+| CI doesn't build Tauri | Sprint 23 |
 | Single machine only | Cloud and remote runners are deferred |
 
 Full status for each capability area: [docs/GAP_ANALYSIS.md](docs/GAP_ANALYSIS.md).
@@ -206,8 +215,8 @@ src/
 │   └── shared/          # Design system components
 ├── context/             # TaskGraph, Execution, Orchestrator, Runtime, Replay contexts
 ├── hooks/               # Graph, session, cost, memory, replay, skills hooks
-├── runtime/             # Singletons, agents, inference, providers, projections,
-│                        # memory, skills, cost, replay, governance, store, desktop bridge
+├── runtime/             # Singletons, projections, memory, skills, replay, governance,
+│                        # store, desktop bridge (agents/inference/providers: removed in S15)
 ├── data/                # Opt-in demo seed and roadmap data
 └── types/               # Shared types incl. graph.ts
 src-tauri/src/           # Rust: SQLite store, git, worktrees, commands, skills discovery
@@ -227,9 +236,9 @@ See [docs/ROADMAP.md](docs/ROADMAP.md), or the Roadmap view in the app.
 
 | Stage | Status | Focus |
 |---|---|---|
-| Foundation + Phases A–C (Sprints 1–12) | Done | Store, graph, built-in agent loop, governance, cost, replay, memory, skills |
+| Foundation + Phases A–C (Sprints 1–12) | Done | Store, graph, governance, replay, memory, skills loader. The agent loop called models directly and is being removed. |
 | Sprint 13 | Done (Tauri build unverified) | Board-first shell, mock data removed |
-| First Release (Sprints 14–22) | Next | Codex and Claude Code sessions, editable plans, inbox, handoffs, workspaces, revision-bound review |
+| First Release (Sprints 14–23) | Next | Real on a laptop: Claude Code and Codex runners, role skills, editable plans, inbox, handoffs, workspaces, revision-bound review |
 | Next | Planned | Live agent collaboration, parallel cards, merge queue, previews |
 
 ---

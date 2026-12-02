@@ -2,6 +2,8 @@
 
 AgentOS is a local-first desktop harness for planning and supervising software work across coding agents. The user describes an outcome, edits a proposed Kanban plan, assigns small tasks to Codex, Claude Code, or themselves, and decides when the resulting changes are ready to merge. AgentOS owns the plan, shared context, permissions, and execution history.
 
+> **Update (2026-12-02):** AgentOS is a harness only. It runs Claude Code, Codex, and other coding tools under the user's own logins, and never calls a model API or uses API keys. Planner and reviewer roles are skills injected into those tools. Where this review mentions the model completion interface, built-in agents, or the Claude Agent SDK, [ADR-008](ADRs.md#adr-008-harness-only-no-model-api-calls-roles-are-skills) supersedes it.
+
 This direction builds on the existing [product requirements](PRD.md), [roadmap](ROADMAP.md), and [architecture](../ARCHITECTURE.md). It defines the desktop workflow discussed in the December 2026 product review.
 
 ## The Board and Execution Graph

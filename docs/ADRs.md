@@ -29,7 +29,7 @@ Boot gate: `usePersistence` initializes the store before the Observatory renders
 **Negative:** Requires Rust toolchain; browser preview loses data on reload.
 
 ## Follow-up
-~~Ensure all views hydrate from the store.~~ Done in Sprints 1–4 and Sprint 13. Worktree reconciliation on boot is still open (Sprint 18), as is restart recovery for running sessions (Sprint 20).
+~~Ensure all views hydrate from the store.~~ Done in Sprints 1–4 and Sprint 13. Worktree reconciliation on boot is still open (Sprint 19), as is restart recovery for running sessions (Sprint 21).
 
 ---
 
@@ -60,7 +60,7 @@ React contexts (`RuntimeContext`, `OrchestratorContext`) subscribe independently
 **Negative:** Two subscription paths; risk of projection drift between graph store and orchestrator state.
 
 ## Follow-up
-~~Derive orchestrator sessions from `TaskGraphEngine` projections (`graphToActiveSessions`).~~ Done in Sprint 4. `RuntimeEngine` still runs simulated session interventions (inject, escalation, terminal lines from `runtimeMockData.ts`). [ADR-005](#adr-005-runner-interface-with-declared-capabilities) replaces them with `RunnerSession` in Sprint 14.
+~~Derive orchestrator sessions from `TaskGraphEngine` projections (`graphToActiveSessions`).~~ Done in Sprint 4. `RuntimeEngine` still runs simulated session interventions (inject, escalation, terminal lines from `runtimeMockData.ts`). Sprint 14 deletes them, and [ADR-005](#adr-005-runner-interface-with-declared-capabilities) provides real session controls through `RunnerSession` in Sprint 15.
 
 ---
 
@@ -125,45 +125,49 @@ The June PRD made the graph itself the user's main surface and treated Kanban as
 **Negative:** `TaskGraphEngine` needs delete and reorder operations, and a model for human assignees. Lane placement rules must stay consistent between the board and the scheduler.
 
 ## Follow-up
-Sprint 15: card editing, the assignee model, blocked-by explanations. Open question: should users be able to define custom lanes? (PRD open question 3)
+Sprint 18: card editing, the assignee model, blocked-by explanations. Open question: should users be able to define custom lanes? (PRD open question 3)
 
 ---
 
 # ADR-005: Runner interface with declared capabilities
 
 ## Status
-Accepted (2026-12). The transport (native adapters or ACP) is still open. See Follow-up.
+Accepted (2026-12). Amended the same day by [ADR-008](#adr-008-harness-only-no-model-api-calls-roles-are-skills): there are no built-in agents, and Claude Code is driven through its CLI rather than the Agent SDK. The transport (native adapters or ACP) is still open.
 
 ## Context
-AgentOS's built-in agents call model APIs directly from `ExecutionCoordinator`. The first release needs Codex (App Server) and Claude Code (Agent SDK) as live sessions on a card. These runners differ in what they support: streaming, steering mid-turn, interrupt, resume, approval hooks, and sandboxing. The UI currently shows session controls that don't reach any real run.
+AgentOS's original agents called model APIs directly from `ExecutionCoordinator`. The product is now a harness over the user's installed coding tools (ADR-008). The first release needs Claude Code and Codex as live sessions on a card. These tools differ in what they support: streaming, steering mid-turn, interrupt, resume, approval hooks, native skills, and sandboxing. The UI currently shows session controls that don't reach any real run.
 
 ## Decision
 - Every agent runs behind a **`Runner` / `RunnerSession` interface** with these operations: start, send follow-up, interrupt, resume, and stop. Each runner emits a normalized event stream: message, tool call, tool result, permission request, usage, and completion.
-- **Each runner declares its capabilities**: streaming, steering, interrupt, resume, approval hooks, filesystem sandbox, and network sandbox. The UI enables controls and the policy engine makes decisions **only from these declarations**. A missing capability is shown as unavailable and never simulated.
-- **The built-in agents move behind the interface first** (Sprint 14). Then the Claude Code adapter (Sprint 16) and the Codex adapter (Sprint 17) are added.
-- **A native process host** in Tauri spawns and supervises long-lived runner processes, communicating over stdio JSON-RPC. The Claude Agent SDK runs in a Node sidecar under this host. The web bridge provides a stub.
+- **Each runner declares its capabilities**: streaming, steering, interrupt, resume, approval hooks, native skills, filesystem sandbox, and network sandbox. The UI enables controls and the policy engine makes decisions **only from these declarations**. A missing capability is shown as unavailable and never simulated.
+- **Runners drive the installed CLIs** under the user's existing login:
+  - **Claude Code:** `claude -p` with streaming JSON input and output, `--resume`, and `--permission-mode`.
+  - **Codex:** `codex app-server`, or `codex exec` as a fallback.
+
+  Neither needs an API key or a bundled runtime.
+- **A native process host** in the Tauri app's Rust core spawns and supervises the runner processes. Runs live there rather than in the webview, so they survive a reload of the UI. It replaces the simulated "runtime daemon". The web bridge provides a stub that is clearly labeled.
 - Sessions save the runner ID, the native session ID, a snapshot of the declared capabilities, and the event stream.
 
 ## Evidence
-- `docs/PRD.md` area 3 and design principle 3, `docs/ROADMAP.md` Sprints 14, 16, 17
-- `src/runtime/executionCoordinator.ts` (direct agent calls today), `src/runtime/desktop/` (bridge seam)
+- `docs/PRD.md` area 3 and design principles 3 and 4, `docs/ROADMAP.md` Sprints 15 and 16
+- `src/runtime/executionCoordinator.ts`, `src/runtime/desktop/` (bridge seam)
+- `claude --help` (2.1.x) and `codex --help` (0.173), checked locally 2026-12-02
 
 ## Alternatives Considered
-**Wrap the CLIs as one-shot commands:** Rejected. It loses streaming, follow-ups, interrupt, resume, and structured approvals.
+**Wrap the CLIs as one-shot commands:** Rejected. It loses streaming, follow-ups, interrupt, resume, and structured approvals. Both CLIs support streaming sessions.
 
-**Standardize on ACP immediately:** Deferred. It could cut the work per runner, but how well it supports the capabilities we need is unverified. We'll evaluate it after the native adapters work.
+**Claude Agent SDK in a Node sidecar:** Rejected. It adds a bundled runtime, and it isn't clear that it can run under a user's Claude Code subscription login rather than an API key, which ADR-008 forbids.
 
-**Run the Agent SDK in the webview:** Not possible, because the webview can't spawn processes or use Node APIs.
+**Standardize on ACP immediately:** Deferred. We'll evaluate it after the native adapters work.
 
 ## Consequences
-**Positive:** One coordinator path for every agent. The UI shows what each runner can really do, and new runners are cheap to add.
+**Positive:** One coordinator path for every agent, honest controls, and a cheap way to add new tools.
 
-**Negative:** A sidecar process adds packaging and lifecycle complexity. The adapters follow external APIs that may change.
+**Negative:** The adapters follow CLI output formats that may change. Long-lived child processes need careful lifecycle handling on quit, crash, and sleep.
 
 ## Follow-up
-- Capability conformance tests for each runner (Sprint 17).
+- Capability conformance tests for each runner (Sprint 16).
 - Evaluate ACP (Next, PRD open question 1).
-- Retire `RuntimeEngine`'s simulated interventions (see ADR-002).
 
 ---
 
@@ -184,7 +188,7 @@ Governance modes (Sprint 8) control when merges need approval. Beyond that, the 
 - The Rust allowlist stays as a lower bound on what may run.
 
 ## Evidence
-- `docs/PRD.md` area 4 and design principle 4, `docs/ROADMAP.md` Sprint 19
+- `docs/PRD.md` area 4 and design principle 6, `docs/ROADMAP.md` Sprint 20
 - `src/runtime/governance/governancePolicy.ts`, `src/runtime/governancePermissions.ts` (display-only), `src-tauri/src/commands.rs` (`ALLOWED_PREFIXES`)
 
 ## Alternatives Considered
@@ -198,7 +202,7 @@ Governance modes (Sprint 8) control when merges need approval. Beyond that, the 
 **Negative:** Some runner and policy combinations won't be able to run until sandbox support exists. The policy engine is a new core module.
 
 ## Follow-up
-Choose the sandbox mechanism for runners that can't sandbox themselves: OS sandbox, containers, or refuse (PRD open question 2, Sprint 18). Scoped, time-limited grants come later (Next).
+Choose the sandbox mechanism for runners that can't sandbox themselves: OS sandbox, containers, or refuse (PRD open question 2, Sprint 19). Scoped, time-limited grants come later (Next).
 
 ---
 
@@ -208,7 +212,7 @@ Choose the sandbox mechanism for runners that can't sandbox themselves: OS sandb
 Accepted (2026-12)
 
 ## Context
-Today an approval in `ReviewPanel` triggers `mergeAfterApproval`, which merges whatever the worktree branch contains at that moment. If a builder changes the patch after review, unreviewed code can land. Handoffs between agents also lack a fixed reference to the work being handed over.
+Today an approval in `ReviewPanel` triggers `mergeAfterApproval`, which merges whatever the worktree branch contains at that moment. Worse, builder changes are never committed, so the merge brings in nothing and the worktree cleanup that follows deletes the work. If a builder changes the patch after review, unreviewed code can land. Handoffs between agents also lack a fixed reference to the work being handed over.
 
 ## Decision
 - Reviews, approvals, and handoffs reference an **immutable revision**: a commit SHA, plus a diff hash when the work isn't committed.
@@ -217,7 +221,7 @@ Today an approval in `ReviewPanel` triggers `mergeAfterApproval`, which merges w
 - Evidence such as test results and review comments is recorded against the revision it was produced for.
 
 ## Evidence
-- `docs/PRD.md` design principle 6 and area 7, `docs/ROADMAP.md` Sprints 20 and 21
+- `docs/PRD.md` design principle 8 and area 7, `docs/ROADMAP.md` Sprints 21 and 22
 - `src/runtime/execution/mergeAfterApproval.ts`
 
 ## Alternatives Considered
@@ -229,4 +233,41 @@ Today an approval in `ReviewPanel` triggers `mergeAfterApproval`, which merges w
 **Negative:** Builders must commit (or AgentOS must snapshot) before review. Tracking revisions adds schema fields, which requires an append-only migration in `schema.rs`.
 
 ## Follow-up
-Sprint 18 records the base commit for each run, and Sprint 21 implements revision-bound approval.
+Sprint 14 makes every run end in a commit, Sprint 19 records the base commit for each run, and Sprint 22 implements revision-bound approval.
+
+---
+
+# ADR-008: Harness only, no model API calls; roles are skills
+
+## Status
+Accepted (2026-12-02)
+
+## Context
+AgentOS has a model layer of its own: a provider registry (Ollama, OpenAI, Anthropic), role-routed inference, token pricing, and "built-in" planner, builder, reviewer, and tester agents that call models directly. This requires API keys, which are read from build-time environment variables. A packaged app has nowhere to enter them, and baking them in would expose them. It also makes AgentOS compete with the coding tools it is meant to coordinate. Users already have Claude Code, Codex, and similar tools installed and logged in.
+
+## Decision
+- **AgentOS never calls a model API and never asks for, stores, or bundles an API key.** All work runs in the user's installed coding tools under their own logins, through runners ([ADR-005](#adr-005-runner-interface-with-declared-capabilities)).
+- **Roles are skills.** AgentOS ships SKILL.md role skills (planner, code reviewer, bug reviewer, and tester) and injects them into a runner session. It uses the tool's native skill mechanism where there is one, and the session prompt otherwise. A card's assignee is a runner plus, optionally, a role skill.
+- **The planner is optional.** When it's enabled, it runs read-only with the planner skill and returns a structured plan that AgentOS turns into draft cards for the user to edit. When it's off, the user writes the cards.
+- **Removed:** `src/runtime/providers/`, `src/runtime/inference/`, `cost/modelPricing.ts`, the model-calling agents (`plannerAgent`, `builderAgent`, `reviewerAgent`, the model part of `testWriterAgent`), `skillAgentLoop`, LLM memory distillation, the Providers view, the goal-entry model picker, and Ollama support.
+- **Usage** is whatever each runner reports: run time and turns always, and tokens or cost only when the tool provides them.
+
+## Evidence
+- User decision, 2026-12-02: "this is a harness so I don't want API keys to be used"
+- `docs/PRD.md` principles 3–5, area 3, and Role Skills
+- `src/runtime/providers/providerRegistry.ts` (`import.meta.env.VITE_*_API_KEY`). A CORS preflight probe showed Anthropic rejects direct webview calls without an extra opt-in header.
+
+## Alternatives Considered
+**Keep built-in agents beside the runners:** Rejected. It keeps API keys, a second execution path, and pricing logic that the product doesn't need.
+
+**Keep Ollama for local models:** Rejected. Local models can be used through a tool that supports them, and AgentOS stays out of model serving.
+
+## Consequences
+**Positive:** No credentials to manage, no model billing, one execution path, and roles that work with any tool.
+
+**Negative:** Every role depends on a runner being installed and logged in. Plan quality depends on the tool the user picks for the planner. The current agent loop must be replaced, not wrapped, so until Sprint 15 lands there's no way to execute a card.
+
+## Follow-up
+- Sprint 15 removes the model layer as the Claude Code runner lands.
+- Sprint 17 writes and injects the role skills and turns planner output into draft cards.
+- PRD open question 5 asks how to inject skills into tools without native skill support.

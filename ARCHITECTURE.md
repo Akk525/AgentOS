@@ -5,6 +5,8 @@ Runtime layers, state ownership, execution flow, and persistence. Read this befo
 The product spec is in [docs/PRD.md](docs/PRD.md). Architecture decisions are in [docs/ADRs.md](docs/ADRs.md). What's real versus simulated today is tracked in [docs/GAP_ANALYSIS.md](docs/GAP_ANALYSIS.md).
 
 > **Revision note (December 2026).** This document has been rewritten to describe the code as it is (Sprints 1–13), followed by the [first-release target](#first-release-target-architecture). The previous version described the orchestrator simulation and a "planned" `TaskGraphEngine`. Both are out of date: the engine shipped in Sprint 2, and the simulation was removed in Sprint 4.
+>
+> **Harness only (ADR-008).** AgentOS is moving to running the user's installed coding tools and nothing else. The model layer described under "current" below (`providers/`, `inference/`, and the model-calling agents) is marked 🗑 and is removed in Sprint 15.
 
 ---
 
@@ -81,7 +83,7 @@ The graph state and the runtime mechanics state are kept separate ([ADR-002](doc
 
 ---
 
-## Execution Flow (built-in agents)
+## Execution Flow (current, being replaced 🗑)
 
 ```
 Goal entry (GoalEntryOverlay)
@@ -103,6 +105,8 @@ ExecutionCoordinator.tick() (auto-run) or runNode(id) (manual)
 ```
 
 The governance mode (`governancePolicy.ts`) decides whether auto-run is enabled and whether merging needs a human approval.
+
+**Known defect:** nothing commits the builder's files. `merge_worktree` checks out the target branch in the user's repo and merges a branch with no new commits, so it reports success. `remove_worktree --force` then deletes the work. Sprint 14 fixes this ([GAP_ANALYSIS → Critical Defect](docs/GAP_ANALYSIS.md#critical-defect)).
 
 ---
 
@@ -144,15 +148,19 @@ The PRD forbids presenting simulated behavior as real. Current state:
 | System | State |
 |---|---|
 | Graph, events, sessions, memory persistence | **Real** (desktop SQLite) and in-memory on the web |
-| Planner, builder, reviewer, tester LLM calls | **Real**: Ollama and OpenAI-compatible providers (Anthropic, OpenAI), with streaming where supported |
-| Worktrees, merge, cleanup, diff, file write, allowlisted commands | **Real** on desktop, simulated on the web |
-| Cost metering, replay, memory recall, skills loop | **Real** |
-| Codex and Claude Code sessions | **Missing**. Sprints 14, 16, and 17. |
-| Session pause, resume, takeover, and inject (`AgentSession.tsx`) | **Simulated**. Local React state and canned `runtimeMockData` lines. |
+| Worktree creation, diff, file write, allowlisted commands | **Real** on desktop, simulated on the web |
+| Merge on approve | **Broken**. It loses the work and switches the user's checkout (Sprint 14). |
+| Replay, memory recall, skills loader | **Real** |
+| Planner, builder, reviewer LLM calls, provider registry, token pricing | **Real but being removed** 🗑 (ADR-008). Keys come from build-time env vars, and Anthropic calls fail CORS in the webview. |
+| Claude Code and Codex runners | **Missing**. Sprints 15 and 16. |
+| Role skills (planner, code reviewer, bug reviewer, tester) | **Missing**. Sprint 17. |
+| Runtime daemon (`runtimeDaemon.ts`) | **Fake**. No process exists. Status, CPU, memory, throughput, provider, Docker, sandbox, and Ollama values are fixed or random. |
+| Connection diagnostics (`runtimeConnection.ts`) | **Fake**. Random latency. |
+| Terminal (`terminalBridge.ts`) | **Fake** shell |
+| Session pause, resume, takeover, inject, rerun tests | **Simulated**. Local React state and timed scripts (`runtimeMockData.ts`). |
 | Permission escalations | **Simulated** trigger (`SIMULATE_ESCALATION`), but approving one really re-runs the command |
 | `PermissionsPanel` | **Display only**. The Rust allowlist is the only enforcement. |
-| Sandbox status | **Simulated**. Set to "healthy" on a timer during mount. |
-| Runtime daemon (CPU, load, reconnects) | **Simulated** browser singleton (`runtimeDaemon.ts`) |
+| Workspace mount and sandbox status | **Simulated** timers. Only the final `localStorage` write is real. |
 | Repo binding | **Global**. One `localStorage` key, not stored per project. |
 
 The full list, with a fix assigned for each, is in [GAP_ANALYSIS.md → Simulated or Unenforced Surfaces](docs/GAP_ANALYSIS.md#simulated-or-unenforced-surfaces).
@@ -161,7 +169,7 @@ The full list, with a fix assigned for each, is in [GAP_ANALYSIS.md → Simulate
 
 ## First-Release Target Architecture
 
-What changes for the [first release](docs/ROADMAP.md#first-release-sprints-1422). Modules marked *(planned)* don't exist yet.
+What changes for the [first release](docs/ROADMAP.md#first-release-sprints-1423). Modules marked *(planned)* don't exist yet.
 
 ```
 ┌──────────────────────────────────────────────────────────────────────┐
@@ -178,9 +186,9 @@ What changes for the [first release](docs/ROADMAP.md#first-release-sprints-1422)
 ┌──────▼───────────┐ ┌───────▼─────────────┐ ┌──────▼──────────────────┐
 │ PolicyEngine     │ │ Runner interface    │ │ ContextPacket builder   │
 │ (planned)        │ │ (planned)           │ │ (planned)               │
-│ layered policy × │ │ BuiltinRunner       │ │ brief · repo rules ·    │
-│ runner caps →    │ │ ClaudeCodeRunner    │ │ criteria · decisions ·  │
-│ allow / refuse   │ │ CodexRunner         │ │ memory · skills ·       │
+│ layered policy × │ │ ClaudeCodeRunner    │ │ brief · repo rules ·    │
+│ runner caps →    │ │ CodexRunner         │ │ criteria · decisions ·  │
+│ allow / refuse   │ │ + role skill inject │ │ memory · skills ·       │
 │                  │ │ declared caps       │ │ upstream handoff        │
 └──────┬───────────┘ └───────┬─────────────┘ └─────────────────────────┘
        │ permission requests │ normalized events
@@ -190,23 +198,28 @@ What changes for the [first release](docs/ROADMAP.md#first-release-sprints-1422)
 └──────────────────────────────────────────────────────────────────────┘
        │
 ┌──────▼───────────────────────────────────────────────────────────────┐
-│  Process host (planned, Tauri) — long-lived runner processes over    │
-│  stdio JSON-RPC; Node sidecar for Claude Agent SDK; Codex App Server │
+│  Process host (planned, Rust core) — supervises `claude -p` stream-  │
+│  json and `codex app-server` processes under the user's own logins   │
 │  Workspace binding: repo per project · base commit · ports · sandbox │
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
 | Component | Decision | Sprint |
 |---|---|---|
-| `Runner` / `RunnerSession` and declared capabilities | [ADR-005](docs/ADRs.md#adr-005-runner-interface-with-declared-capabilities) | S14, S16, S17 |
-| Board edits as graph mutations, human assignees | [ADR-004](docs/ADRs.md#adr-004-board-as-the-primary-surface-over-the-graph) | S15 |
-| Workspace binding, base commit, ports, sandbox | [ADR-006](docs/ADRs.md#adr-006-enforced-governance-and-a-single-supervisor-inbox) (enforcement) | S18 |
-| Policy engine and supervisor inbox | [ADR-006](docs/ADRs.md#adr-006-enforced-governance-and-a-single-supervisor-inbox) | S19 |
-| Context packets, handoffs, restart reconciliation | PRD area 5 | S20 |
-| Approvals and evidence bound to revisions | [ADR-007](docs/ADRs.md#adr-007-approvals-bind-to-exact-revisions) | S21 |
+| Commit-then-merge without touching the user's checkout; demo layer removed; repo bound per project | GAP_ANALYSIS Critical Defect, PRD principle 4 | S14 |
+| `Runner` / `RunnerSession`, declared capabilities, process host, Claude Code runner; model layer removed | [ADR-005](docs/ADRs.md#adr-005-runner-interface-with-declared-capabilities), [ADR-008](docs/ADRs.md#adr-008-harness-only-no-model-api-calls-roles-are-skills) | S15 |
+| Codex runner and conformance tests | ADR-005 | S16 |
+| Role skills (planner, code reviewer, bug reviewer, tester) injected into runner sessions | ADR-008 | S17 |
+| Board edits as graph mutations, human assignees | [ADR-004](docs/ADRs.md#adr-004-board-as-the-primary-surface-over-the-graph) | S18 |
+| Base commit, per-repo commands, ports, sandbox | [ADR-006](docs/ADRs.md#adr-006-enforced-governance-and-a-single-supervisor-inbox) (enforcement) | S19 |
+| Policy engine and supervisor inbox | ADR-006 | S20 |
+| Context packets, handoffs, restart reconciliation | PRD area 5 | S21 |
+| Approvals and evidence bound to revisions | [ADR-007](docs/ADRs.md#adr-007-approvals-bind-to-exact-revisions) | S22 |
 
 **Effect on existing layers.**
-- `RuntimeEngine`'s simulated interventions are replaced by `RunnerSession` operations, or hidden when a runner lacks the capability.
+- `RuntimeEngine`'s simulated paths are deleted in S14. Session controls come back in S15 as `RunnerSession` operations, shown only when the runner declares the capability.
+- `ExecutionCoordinator` keeps scheduling, but each card becomes a runner session plus an optional role skill instead of a call to an agent function.
+- `providers/`, `inference/`, `agents/*` model calls, and `skillAgentLoop` are removed. `planSchema`/`persistPlan`, `testOutputParser`, the fix-spawn modules, and `mergeAfterApproval` are kept and rewired.
 - `OrchestratorRuntime` keeps projecting, with runner events added to the timeline.
 - New session and revision fields require an append-only migration (schema v3).
 
@@ -254,12 +267,12 @@ It should be derived from the graph or events in `hydrateFromStore()`. If it can
 | `src/types/index.ts` | Shared UI and runtime types |
 | `src/runtime/taskGraphEngine.ts`, `graphExecutor.ts` | Canonical graph and readiness |
 | `src/runtime/executionCoordinator.ts`, `execution/` | Dispatch, persistence, fix spawns, merge |
-| `src/runtime/agents/` | Planner, builder, reviewer, and test-writer prompts and calls |
-| `src/runtime/inference/`, `providers/` | Model routing and provider bridges |
+| `src/runtime/agents/` | Planner, builder, reviewer, and test-writer prompts and model calls 🗑 (S15) |
+| `src/runtime/inference/`, `providers/` | Model routing and provider bridges 🗑 (S15) |
 | `src/runtime/graphProjections.ts`, `orchestrationProjection.ts`, `sessionProjection.ts`, `agentProjections.ts`, `workspaceProjections.ts`, `providerProjections.ts` | Read models |
 | `src/runtime/eventProjection.ts` | Event → timeline mapping (stable, because replay depends on it) |
 | `src/runtime/orchestratorRuntime.ts` | Graph and event projection singleton |
-| `src/runtime/runtimeEngine.ts`, `runtimeReducer.ts`, `runtimeBridge.ts`, `runtimeDaemon.ts` | Workspace and provider mechanics, plus the remaining simulations |
+| `src/runtime/runtimeEngine.ts`, `runtimeReducer.ts`, `runtimeBridge.ts`, `runtimeDaemon.ts` | Workspace and provider mechanics, plus the fake daemon and other simulations 🗑 (S14) |
 | `src/runtime/governance/governancePolicy.ts`, `governancePermissions.ts` | Mode policy and the permission display |
 | `src/runtime/memory/`, `skills/`, `cost/`, `replay/` | Memory, skills loop, cost metering, replay |
 | `src/runtime/store/` | `LocalStore` interface and both implementations |

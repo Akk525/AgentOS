@@ -119,6 +119,7 @@ Before submitting a PR:
 ## Ground Rules
 
 - Runtime singletons own state, and React subscribes to them. The observer pattern is intentional, so don't add a global state manager.
-- Persistence is local: SQLite through `getLocalStore()`. Cloud services stay optional providers, never requirements.
+- Persistence is local: SQLite through `getLocalStore()`.
+- AgentOS is a harness: work runs in the user's installed coding tools through runners. Don't add model API calls, provider settings, or API key handling (ADR-008).
 - Agents run under supervision. Every run is visible on its card, follows the project's governance mode, and logs its decisions to the event log.
 - Keep motion calm. The runtime should feel quiet, not gamified.
