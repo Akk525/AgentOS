@@ -1,54 +1,51 @@
 # AgentOS
 
-**The Open Operating System for Autonomous Software Development**
+**A local-first desktop harness for planning and supervising software work across coding agents.**
 
 [![CI](https://github.com/your-org/agentos/actions/workflows/ci.yml/badge.svg)](https://github.com/your-org/agentos/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![Version](https://img.shields.io/badge/version-2.1.0--alpha-orange.svg)](CHANGELOG.md)
 
-AgentOS enables developers to describe a software outcome and supervise a team of AI agents that plan, implement, review, test, and maintain the resulting system.
+Describe an outcome. Edit the proposed plan on a Kanban board. Assign small cards to Codex, Claude Code, AgentOS's built-in agents, or yourself. Decide when the resulting changes are ready to merge.
 
-Unlike AI coding assistants that operate through chat, AgentOS provides a **persistent execution environment** where autonomous software workflows can be observed, controlled, replayed, and governed.
+AgentOS owns the plan, the shared context, the permissions, and the execution history. The agents do the work. **Agents execute. You decide.**
 
-**The user remains the ultimate authority. Agents execute. Humans decide.**
+**Documentation:** [PRD](docs/PRD.md) · [Product direction](docs/PRODUCT_DIRECTION.md) · [Roadmap](docs/ROADMAP.md) · [Gap analysis](docs/GAP_ANALYSIS.md) · [ADRs](docs/ADRs.md) · [Architecture](ARCHITECTURE.md)
 
 ---
 
-## Category Positioning
+## Where AgentOS Fits
 
-| Product | What it is |
-|---------|------------|
-| **Cursor** | AI inside the editor |
-| **Claude Code** | AI inside the terminal |
-| **AgentOS** | AI inside the software development lifecycle |
+| Tool | Where the AI lives | What you manage |
+|---|---|---|
+| Cursor, IDE agents | Inside the editor | One change at a time |
+| Codex, Claude Code | Inside a terminal or app session | One conversation at a time |
+| **AgentOS** | **Above the sessions** | **A plan of many small tasks across several agents and you** |
 
-AgentOS is not a chatbot wrapper. It is not an autonomous swarm. It is an open operating system for coordinating autonomous software work — built for solo developers who want agents to do real work without losing visibility or control.
-
-**Documentation:** [PRD (future state)](docs/PRD.md) · [Gap analysis](docs/GAP_ANALYSIS.md) · [Roadmap](docs/ROADMAP.md) · [Architecture](ARCHITECTURE.md)
+AgentOS isn't another coding agent and isn't a chat wrapper. It keeps the plan, dependencies, permissions, context, evidence, and merge decisions in one durable, local place.
 
 ---
 
 ## Current Status
 
-**v2.2 Alpha — Tauri-first desktop app with SQLite persistence (Phase A Sprint 1).**
+**v2.2 Alpha.** Sprints 1–12 have shipped. Sprint 13 (the board-first shell) is in progress, and the **first release** (Sprints 14–22) is next. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
-The codebase is a high-fidelity **Agent Observatory** prototype with real desktop integrations and a durable local store. `npm run dev` launches the native Tauri app by default. The **task graph engine** and **real agent loop** are next per the [roadmap](docs/ROADMAP.md).
+**Works today** (desktop, `npm run dev`):
+- Kanban board as the main view, with four lanes, a list view, search, and a *Needs attention* filter
+- Goal → LLM planner → epics and cards with acceptance criteria and dependencies, saved to SQLite
+- Built-in builder, test-writer, and reviewer agents (Ollama, OpenAI, Anthropic) running in real git worktrees
+- Failed tests and review rejections create linked fix cards. Approving a card merges it and cleans up the worktree.
+- Governance modes (Manual, Assisted, Autonomous, Full Auto), token cost rollups, step-through replay, per-project memory, and SKILL.md skills
 
-**Desktop mode** (`npm run dev`) — default; requires Rust:
-- SQLite store at `app_data_dir/agentos.db` (projects, graph nodes/edges, events, sessions)
-- Boot initializes the store before the Observatory renders
-- Native folder picker, real git validation, worktree creation, allowlisted commands, live diffs
-- Ollama availability check via HTTP ping to `localhost:11434`
-- Storage diagnostics in Runtime → Connection
+**Not yet** (first release; details in the [gap analysis](docs/GAP_ANALYSIS.md)):
+- Codex and Claude Code as live sessions on a card
+- Editing, splitting, and reassigning cards, including assigning them to a person
+- An enforced permission policy and a supervisor inbox
+- Handoffs between agents and recovery after a restart
+- Per-project workspaces with a base commit, commands, ports, and a sandbox
+- Approvals tied to the exact reviewed revision
 
-**Browser preview** (`npm run dev:web`) — Vite-only UI with simulated runtime and no persistence. Useful for UI-only work or CI.
-
-The following remain simulated or incomplete:
-- LLM agent execution (no real planner/builder/reviewer loop)
-- Task graph as source of truth (Kanban and plans still use mock data; store is ready)
-- UI hydration from store (orchestrator not yet wired to `LocalStore`)
-- Background daemon (browser singleton only)
-- Replay engine (UI stubs only)
+Some controls are still simulated, as listed in [Known Limitations](#known-limitations). The first release removes them or makes them real.
 
 > **Requires Rust to build in desktop mode.** See [Desktop Setup](#desktop-setup) below.
 
@@ -56,70 +53,34 @@ The following remain simulated or incomplete:
 
 ## Screenshots
 
-> Screenshots are pending. Run `npm run dev` to see the live demo.
+> Screenshots are pending. Run `npm run dev`, or `npm run dev:web` with the opt-in demo project.
 > See [`docs/media/`](docs/media/README.md) for the planned screenshot list.
 
 ---
 
-## What is AgentOS?
+## How It Works
 
-AgentOS models a local software organization. You describe a goal. A planner decomposes it into a **task graph**. Specialized agents execute work in isolated worktrees. You supervise through the Observatory — not by chatting with agents, but by watching the graph, timeline, diffs, and approval gates.
+1. **Plan.** Describe a goal. The planner proposes epics and small cards with criteria and dependencies.
+2. **Edit.** Adjust the cards and assign each one to an agent or a person. *(Editing comes in Sprint 15.)*
+3. **Run.** Ready cards run in their own git worktree. Blocked cards wait for their prerequisites.
+4. **Supervise.** Watch the session on the card and answer the agent's questions and permission requests.
+5. **Verify.** Tests run, and failures become linked follow-up cards.
+6. **Review and merge.** A reviewer (agent or human) checks the diff and test results. You approve, and AgentOS merges.
 
-You can:
-- describe a project outcome and generate a structured plan
-- watch agents work across isolated worktrees and branches
-- inspect the task graph, dependencies, and execution timeline
-- review diffs and approve merges through governance gates
-- override any assignment, escalate any blocker, or pause any session
-- trace every decision through the orchestration reasoning log
-
----
-
-## Core Philosophy
-
-**Goals, not prompts.** You describe outcomes. The task graph is the source of truth. The codebase is a projection of that graph.
-
-**Agents are workers, not products.** You supervise the organization. You do not chat with most agents directly.
-
-**Controlled autonomy.** Autonomy is adjustable (Manual → Assisted → Autonomous → Full Auto). Governance is never optional.
-
-**Interpretable orchestration.** Every assignment, queue delay, and blocker has a logged reason. No black boxes.
-
-**Local-first.** The runtime runs on your machine. No cloud account required. Works on a laptop, in an enterprise network, on an airplane.
+Every step is recorded in an append-only event log, so any change can be replayed from goal to merge.
 
 ---
 
-## Runtime Architecture
+## Design Principles
 
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                   Agent Observatory (React UI)                  │
-│  Task Graph · Timeline · Worktrees · Governance · Cost        │
-└───────────────────────┬─────────────────────────────────────────┘
-                        │ useOrchestrator / useRuntime
-┌───────────────────────▼─────────────────────────────────────────┐
-│                   Context Providers                             │
-│  OrchestratorContext          RuntimeContext                    │
-└───────┬───────────────────────────────────┬─────────────────────┘
-        │ subscribe()                       │ subscribe()
-┌───────▼──────────┐             ┌──────────▼──────────────────────┐
-│ OrchestratorRuntime│           │     RuntimeEngine               │
-│                   │           │                                  │
-│ • activeSessions  │           │ • session state                  │
-│ • runtimePlans    │           │ • event bus                      │
-│ • reasoning       │           │ • patch lifecycle                │
-│ • blockers        │           │ • worktree lifecycle             │
-│ • timeline        │           │                                  │
-└───────────────────┘           └──────────┬──────────────────────┘
-                                           │
-                               ┌───────────▼──────────┐
-                               │   DesktopBridge       │
-                               │   ProviderRegistry    │
-                               │   (Tauri / Web)       │
-                               └──────────────────────┘
-```
-
-State flows in one direction: runtime singletons → context subscriptions → React UI. See [ARCHITECTURE.md](ARCHITECTURE.md) for current implementation and target architecture (Task Graph Engine, event log, projection model).
+- **The board is where work happens. The graph is the record.** Every view is a projection of the task graph and the event log.
+- **Small, verifiable cards.** One agent can finish a card, and one reviewer can check it against explicit criteria.
+- **Bring your own agents.** Codex, Claude Code, and the built-in agents sit behind one interface that declares what each can actually do.
+- **Governance is enforced, not displayed.** If a runner can't enforce a required restriction, the card doesn't run on it.
+- **Nothing is lost on restart.** Cards, sessions, worktrees, and approvals persist locally.
+- **Approvals bind to exact revisions.** What you reviewed is what merges.
+- **Local-first.** SQLite, local repositories, optional cloud providers, and Ollama supported.
+- **Honest about what's real.** Simulated behavior is labeled, never presented as real.
 
 ---
 
@@ -127,41 +88,33 @@ State flows in one direction: runtime singletons → context subscriptions → R
 
 | Concept | Description |
 |---|---|
-| **Goal** | A natural-language software outcome the developer wants built |
-| **Task Graph** | The canonical DAG of epics, tasks, dependencies, and outcomes |
-| **Epic** | A major feature area (e.g., Authentication, Billing) |
-| **Task** | A unit of work with acceptance criteria, owned by a graph node |
-| **Agent** | A specialized worker (planner, builder, reviewer, tester) — not a chatbot |
-| **Session** | One agent executing one graph node in one worktree |
-| **Worktree** | An isolated git branch snapshot for a session |
-| **Observatory** | The supervision UI — graph, timeline, diffs, governance, cost |
-| **Governance** | Adjustable autonomy modes and approval gates |
-| **Provider** | An LLM backend (Anthropic, OpenAI, Ollama, etc.) |
+| **Project** | A goal bound to a repository, with its own policy and board |
+| **Card** | A task node in the graph, with criteria, assignee, dependencies, worktree, runs, and evidence |
+| **Dependency** | A graph edge. The downstream card waits for its prerequisite. |
+| **Runner** | An agent adapter: built-in (planner, builder, test-writer, reviewer), Codex, or Claude Code *(external runners are planned)* |
+| **Session** | One run of a runner on a card |
+| **Worktree** | An isolated git worktree under `.agentos/worktrees/` for each run |
+| **Governance mode** | Manual, Assisted (default), Autonomous, or Full Auto: what can run without your approval |
+| **Supervisor inbox** | A single queue of agent questions and approval requests *(planned)* |
+| **Provider** | A model backend for the built-in agents (Ollama, OpenAI, Anthropic) |
 
 ---
 
-## Agent Roles
+## Architecture
 
-| Role | Responsibility |
-|---|---|
-| `planner` | Decomposes goals into epics and tasks; updates scope |
-| `builder` | Implements graph nodes in isolated worktrees |
-| `reviewer` | Audits patches; approves or rejects |
-| `tester` | Runs tests; failures generate new graph nodes |
-| `refactorer` | Restructures code without changing behaviour |
-| `architect` | Designs system-level solutions |
+```
+React UI (board · card · session · activity · review · replay)
+   │  hooks + context subscriptions
+Runtime singletons
+   TaskGraphEngine · ExecutionCoordinator · OrchestratorRuntime · RuntimeEngine
+   │
+Agents · inference/providers · memory · skills · cost · replay · governance
+   │
+getLocalStore() → SQLite (desktop) | in-memory (web)
+getDesktopBridge() → Tauri (git, worktrees, commands, files) | Web (simulated)
+```
 
----
-
-## Observatory Views
-
-- **Task Graph** — dependency structure of all work (source of truth)
-- **Plan** — active runtime plan with delegation chain and blockers
-- **Timeline** — global event feed across all sessions
-- **Sessions** — live agent execution detail with diffs and tests
-- **Reviews** — active review sessions with approval gates
-- **Reasoning** — chronological log of every orchestration decision
-- **Governance** — autonomy mode and approval gate configuration
+State flows one way: runtime singletons → context subscriptions → React. See [ARCHITECTURE.md](ARCHITECTURE.md) for the execution flow, persistence, what's real versus simulated, and the first-release target architecture.
 
 ---
 
@@ -174,20 +127,21 @@ npm install
 npm run dev
 ```
 
-Opens the native AgentOS window (Vite serves the UI at `http://localhost:5173` in the background). The demo orchestration still uses mock data until TaskGraphEngine lands.
+This opens the native AgentOS window (Vite serves the UI at `http://localhost:5173` in the background). With an empty store, you start from goal entry. The browser preview offers an opt-in demo project.
 
-**Requirements:** Node.js 18+, npm 9+, **Rust** (for default desktop mode)
+**Requirements:** Node.js 20+, npm 9+, **Rust** (for the default desktop mode)
 
-**Stack:** React 19, TypeScript 6, Vite 8, Tailwind CSS v3, Framer Motion 12, Tauri v2 (desktop)
+**Stack:** React 19, TypeScript 6, Vite 8, Tailwind CSS v3, Framer Motion 12, Tauri v2 (desktop), SQLite (`rusqlite`)
 
 ### Available scripts
 
 ```bash
 npm run dev        # Tauri desktop app (default — requires Rust)
-npm run dev:web    # Vite browser preview only (no persistence)
+npm run dev:web    # Vite browser preview only (in-memory store)
 npm run build      # typecheck + production build
 npm run typecheck  # typecheck only (no build output)
 npm run lint       # ESLint
+npm run test       # vitest — all src/**/*.test.ts
 npm run preview    # serve production build locally
 npm run clean      # remove dist/
 npm run tauri:dev  # alias for npm run dev
@@ -196,7 +150,7 @@ npm run tauri:build # desktop release build
 
 ### Environment
 
-Copy `.env.example` to `.env` for provider configuration. No keys are required to run the demo.
+Copy `.env.example` to `.env` for provider configuration. Ollama (`OLLAMA_BASE_URL`) is the local default. `ANTHROPIC_API_KEY` and `OPENAI_API_KEY` are optional. No keys are needed for the demo project.
 
 ---
 
@@ -214,26 +168,27 @@ Copy `.env.example` to `.env` for provider configuration. No keys are required t
 npm run dev
 ```
 
-This launches the native window with SQLite persistence, real worktree creation, allowlisted command execution, live git diffs, and Ollama detection. Use `npm run dev:web` for a browser-only preview without persistence.
+This launches the native window with SQLite persistence, real worktrees, allowlisted command execution, live git diffs, and Ollama detection. Use `npm run dev:web` for a browser-only preview without persistence.
 
 ---
 
 ## Known Limitations
 
-These are known boundaries of the current alpha, not bugs:
-
 | Limitation | Notes |
 |---|---|
-| No real LLM agent loop | Session output is simulated. Provider bridges exist for health checks only. |
-| Task graph not canonical | Kanban and plans use separate mock data. `LocalStore` ready; TaskGraphEngine next. |
-| UI not hydrated from store | SQLite persists in desktop mode; orchestrator still loads mocks on boot. |
-| No replay engine | UI stubs only. Planned for Year 2. |
-| No agent memory | Planned for Year 2; Memora integration point documented in PRD. |
-| PTY streaming | Commands run via allowlist; no interactive terminal yet. |
-| No daemon process | Browser singleton. Sidecar planned. |
-| Single machine only | Remote runners explicitly deferred beyond 24-month horizon. |
+| No Codex or Claude Code sessions yet | Only the built-in agents run. Sprints 14, 16, and 17. |
+| Cards can't be edited after planning | Sprint 15. Auto-run can also start cards before you review the plan. |
+| A manual Run skips the dependency check | Sprint 15 |
+| One card runs at a time | Parallel execution is planned after the first release |
+| Session pause, takeover, and inject are simulated | They don't affect a real run. Sprint 14. |
+| Permissions panel and sandbox status aren't enforced | The Rust command allowlist is the only real enforcement. Sprints 18 and 19. |
+| Repo path is global, not stored per project | Sprint 18 |
+| Approvals aren't tied to a revision | Sprint 21 |
+| Background daemon is a browser singleton | The process host arrives with the runners (Sprint 14) |
+| CI doesn't build Tauri | Sprint 22 |
+| Single machine only | Cloud and remote runners are deferred |
 
-See [docs/GAP_ANALYSIS.md](docs/GAP_ANALYSIS.md) for the full pillar-by-pillar status.
+Full status for each capability area: [docs/GAP_ANALYSIS.md](docs/GAP_ANALYSIS.md).
 
 ---
 
@@ -242,53 +197,46 @@ See [docs/GAP_ANALYSIS.md](docs/GAP_ANALYSIS.md) for the full pillar-by-pillar s
 ```
 src/
 ├── components/
-│   ├── layout/          # AppShell, Sidebar, TopBar
-│   ├── orchestration/   # Graph, Plan, Sessions, Queue, Reviews, Reasoning, Timeline
-│   ├── onboarding/      # First-run experience
-│   ├── roadmap/         # Roadmap view
-│   ├── sessions/        # SpawnSessionModal, AgentSession, Timeline
-│   ├── workspace/       # WorkspaceManager, WorkspaceCard
-│   ├── runtime/         # RuntimeView, diagnostics, governance
-│   ├── dashboard/       # Mission Control overview
-│   ├── tasks/           # TaskBoard (graph projection, in progress)
-│   ├── agents/          # Agent registry view
+│   ├── layout/          # AppShell, Sidebar, TopBar (board-first shell)
+│   ├── tasks/           # TaskBoard, TaskColumn, TaskCard
+│   ├── sessions/        # AgentSession, Timeline, permissions
+│   ├── review/          # ReviewPanel, DiffViewer
+│   ├── goal/            # Goal entry
+│   ├── replay/ memory/ skills/ providers/ runtime/ orchestration/ …
 │   └── shared/          # Design system components
-├── context/             # OrchestratorContext, RuntimeContext
-├── runtime/             # RuntimeEngine, OrchestratorRuntime, providers, desktop bridge, LocalStore
-├── data/                # Mock data (being replaced by graph projections)
-├── types/               # Shared TypeScript types (incl. graph.ts)
-├── hooks/               # usePersistence (boot-time store init)
+├── context/             # TaskGraph, Execution, Orchestrator, Runtime, Replay contexts
+├── hooks/               # Graph, session, cost, memory, replay, skills hooks
+├── runtime/             # Singletons, agents, inference, providers, projections,
+│                        # memory, skills, cost, replay, governance, store, desktop bridge
+├── data/                # Opt-in demo seed and roadmap data
+└── types/               # Shared types incl. graph.ts
+src-tauri/src/           # Rust: SQLite store, git, worktrees, commands, skills discovery
 docs/
-├── PRD.md               # Future-state product requirements
-├── GAP_ANALYSIS.md      # Current vs target status
-└── ROADMAP.md           # Pillar-based build plan
-src-tauri/               # Rust: worktrees, commands, git diff
+├── PRD.md               # Product spec (capability areas, first-release criteria)
+├── PRODUCT_DIRECTION.md # Rationale and competitive references
+├── ROADMAP.md           # First-release sprints and shipped history
+├── GAP_ANALYSIS.md      # Current status for each capability area
+└── ADRs.md              # Architecture decisions
 ```
 
 ---
 
 ## Roadmap
 
-See [docs/ROADMAP.md](docs/ROADMAP.md) for the full pillar-based plan, or the Roadmap view inside the app.
+See [docs/ROADMAP.md](docs/ROADMAP.md), or the Roadmap view in the app.
 
-| Phase | Status | Focus |
+| Stage | Status | Focus |
 |---|---|---|
-| Foundation (v0.x–v2.1) | Done | UI shell, orchestration, desktop bridge, real worktrees |
-| Phase A — Foundation | Current | Persistence ✓ (Sprint 1); task graph engine, goal entry |
-| Phase B — Year 1 | Upcoming | Real agent loop, governance, merge approval |
-| Phase C — Year 2 | Future | Replay, memory, skills executor |
+| Foundation + Phases A–C (Sprints 1–12) | Done | Store, graph, built-in agent loop, governance, cost, replay, memory, skills |
+| Sprint 13 | In progress | Board-first shell, mock data removed |
+| First Release (Sprints 14–22) | Next | Codex and Claude Code sessions, editable plans, inbox, handoffs, workspaces, revision-bound review |
+| Next | Planned | Live agent collaboration, parallel cards, merge queue, previews |
 
 ---
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, architecture walkthrough, and contribution workflow.
-
-See [ARCHITECTURE.md](ARCHITECTURE.md) for runtime layers and target architecture.
-
-See [docs/PRD.md](docs/PRD.md) for the future-state product vision.
-
-See [CHANGELOG.md](CHANGELOG.md) for version history.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setup and workflow, [ARCHITECTURE.md](ARCHITECTURE.md) for runtime layers, and [AGENTS.md](AGENTS.md) if you're an AI coding agent working in this repo. See [CHANGELOG.md](CHANGELOG.md) for version history.
 
 ---
 
@@ -298,16 +246,6 @@ See [SECURITY.md](SECURITY.md) for the responsible disclosure policy and local e
 
 ---
 
-## Design Principles
-
-- **The task graph is the source of truth.** Everything else is a projection.
-- **Agents are workers.** The user supervises outcomes, not conversations.
-- **Human override is always possible.** No orchestration decision is irreversible without human confirmation.
-- **Every decision is explainable.** If the runtime makes a choice, it logs the reason.
-- **Honest about what is real.** The simulation is documented. Limitations are explicit.
-
----
-
 ## License
 
-Apache 2.0 — see [LICENSE](LICENSE).
+Apache 2.0. See [LICENSE](LICENSE).

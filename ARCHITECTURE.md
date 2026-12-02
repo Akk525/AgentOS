@@ -1,173 +1,248 @@
 # AgentOS Architecture
 
-This document explains the runtime layers, state model, and event system in detail. Read this before contributing to the runtime or orchestration layers.
+Runtime layers, state ownership, execution flow, and persistence. Read this before changing anything under `src/runtime/` or `src-tauri/`.
+
+The product spec is in [docs/PRD.md](docs/PRD.md). Architecture decisions are in [docs/ADRs.md](docs/ADRs.md). What's real versus simulated today is tracked in [docs/GAP_ANALYSIS.md](docs/GAP_ANALYSIS.md).
+
+> **Revision note (December 2026).** This document has been rewritten to describe the code as it is (Sprints 1–13), followed by the [first-release target](#first-release-target-architecture). The previous version described the orchestrator simulation and a "planned" `TaskGraphEngine`. Both are out of date: the engine shipped in Sprint 2, and the simulation was removed in Sprint 4.
 
 ---
 
-## Layers
+## Core Model
+
+**The board is where work happens. The graph is the record.** ([ADR-003](docs/ADRs.md#adr-003-task-graph-as-source-of-truth), [ADR-004](docs/ADRs.md#adr-004-board-as-the-primary-surface-over-the-graph))
+
+- `TaskGraphEngine` over `LocalStore` holds every project, epic, task (card), and dependency edge.
+- Every action appends to the **event log**, which is never edited or truncated.
+- The board, list, session, timeline, agents, workspaces, cost, and replay views are all **projections** of the graph, the event log, and the session records. No view keeps its own copy of the work.
+
+---
+
+## Layers (current)
 
 ```
-┌──────────────────────────────────────────────────────────────────┐
-│  UI — React components                                           │
-│  src/components/                                                 │
-│                                                                  │
-│  Reads state via:  useOrchestrator()  useRuntime()              │
-│  Calls actions via: context callbacks                            │
-└──────────────────────────┬───────────────────────────────────────┘
-                           │
-┌──────────────────────────▼───────────────────────────────────────┐
-│  Context Providers                                               │
-│  src/context/OrchestratorContext.tsx                             │
-│  src/context/RuntimeContext.tsx                                  │
-│                                                                  │
-│  • useState to hold current snapshot                             │
-│  • subscribe() to runtime singleton on mount                     │
-│  • expose action callbacks to UI                                 │
-└──────────┬───────────────────────────────────┬───────────────────┘
-           │ subscribe / patch                 │ subscribe / dispatch
-┌──────────▼──────────────┐        ┌───────────▼──────────────────┐
-│  OrchestratorRuntime    │        │  RuntimeEngine               │
-│  src/runtime/           │        │  src/runtime/                │
-│  orchestratorRuntime.ts │        │  runtimeEngine.ts            │
-│                         │        │                              │
-│  Manages:               │        │  Manages:                    │
-│  • activeSessions       │        │  • session spawn             │
-│  • runtimePlans         │        │  • worktree lifecycle        │
-│  • reasoning log        │        │  • patch lifecycle           │
-│  • blockers             │        │  • provider commands         │
-│  • review sessions      │        │  • runtime notifications     │
-│  • timeline feed        │        │  • diagnostics               │
-│                         │        │                              │
-│  Observer set:          │        │  Emits events →              │
-│  Set<Listener>          │        │  RuntimeBridge →             │
-│  patch() → notify all   │        │  RuntimeContext dispatch     │
-└─────────────────────────┘        └──────────────────────────────┘
-                                              │
-                               ┌──────────────▼───────────────────┐
-                               │  RuntimeDaemon                   │
-                               │  RuntimeBridge                   │
-                               │  RuntimeClient                   │
-                               │  ProviderBridge                  │
-                               │  ProviderRegistry                │
-                               └──────────┬───────────────────────┘
-                                          │
-                               ┌──────────▼───────────────────────┐
-                               │  Desktop Bridge (v2.0)           │
-                               │  src/runtime/desktop/            │
-                               │                                  │
-                               │  getDesktopBridge()              │
-                               │    → TauriBridge  (desktop)      │
-                               │    → WebBridge    (browser)      │
-                               │                                  │
-                               │  Capabilities exposed:           │
-                               │  • pickDirectory()               │
-                               │  • validateRepo()  ← read-only   │
-                               │  • getPlatform()                 │
-                               └──────────┬───────────────────────┘
-                                          │ invoke() (Tauri only)
-                               ┌──────────▼───────────────────────┐
-                               │  Rust Backend (src-tauri/)       │
-                               │                                  │
-                               │  validate_repo — reads .git/HEAD │
-                               │  get_platform  — OS/arch query   │
-                               │  (folder picker via plugin-dialog│
-                               └──────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────────┐
+│  UI — React (src/components/)                                        │
+│  Board · List · Card detail · Session · Activity · Review · Replay   │
+└───────────────┬──────────────────────────────────────────────────────┘
+                │ hooks: useGraphTasks, useGraphSession, useGraphAgents,
+                │        useGraphWorkspaces, useProjectCost, useReplay …
+┌───────────────▼──────────────────────────────────────────────────────┐
+│  Context providers (src/context/) — subscribe to singletons          │
+│  TaskGraphContext · ExecutionContext · OrchestratorContext ·         │
+│  RuntimeContext · ReplayContext                                      │
+└───────────────┬──────────────────────────────────────────────────────┘
+                │ subscribe / call
+┌───────────────▼──────────────────────────────────────────────────────┐
+│  Runtime singletons (src/runtime/)                                   │
+│                                                                      │
+│  TaskGraphEngine ──── canonical graph, readiness, transitions        │
+│  ExecutionCoordinator ─ dispatches ready nodes to built-in agents    │
+│  OrchestratorRuntime ── projects graph + events → sessions, reviews, │
+│                         dependencies, timeline                       │
+│  RuntimeEngine ──────── workspace mount, provider health, worktree   │
+│                         list, simulated session interventions        │
+└───────┬─────────────────────────┬──────────────────────┬─────────────┘
+        │                         │                      │
+┌───────▼─────────────┐ ┌─────────▼──────────┐ ┌─────────▼─────────────┐
+│ Agents              │ │ Inference          │ │ Supporting modules    │
+│ agents/ planner,    │ │ inference/,        │ │ memory/ skills/ cost/ │
+│ builder, reviewer,  │ │ providers/ Ollama, │ │ replay/ governance/   │
+│ testWriter          │ │ OpenAI-compatible  │ │ execution/            │
+└───────┬─────────────┘ └────────────────────┘ └───────────────────────┘
+        │
+┌───────▼──────────────────────────────────────────────────────────────┐
+│  Seams                                                               │
+│  getLocalStore()   → tauriLocalStore (SQLite) | memoryLocalStore     │
+│  getDesktopBridge() → TauriBridge | WebBridge (simulated)            │
+└───────┬──────────────────────────────────────────────────────────────┘
+        │ invoke() — desktop only
+┌───────▼──────────────────────────────────────────────────────────────┐
+│  Rust (src-tauri/src/)                                               │
+│  db/ schema + CRUD · store_commands.rs · commands.rs (git, worktrees,│
+│  allowlisted commands, file read/write/search) · skills_commands.rs  │
+└──────────────────────────────────────────────────────────────────────┘
 ```
 
 ---
 
-## State Model
+## State Ownership
 
-There are **two independent state trees**, each owned by a singleton:
+Runtime singletons own all state. React contexts subscribe and hold snapshots. There is no Redux, Zustand, or global atom store.
 
-### 1. RuntimeEngine state
+| Singleton | Owns | Notes |
+|---|---|---|
+| `TaskGraphEngine` (`taskGraphEngine.ts`) | Active project, nodes, edges, `readyNodeIds` | The only writer of graph state. Uses `upsertNode`, `upsertEdge`, `transitionNode`, and `updateNodeMetadata`. Deleting nodes and edges exists in `LocalStore` but not on the engine yet. |
+| `ExecutionCoordinator` (`executionCoordinator.ts`) | `autoRun`, `running`, `activeNodeId`, `lastError` | Runs **one node at a time**. `tick()` picks from `readyNodeIds`. `runNode()` (manual) doesn't check dependencies yet (Sprint 15). |
+| `OrchestratorRuntime` (`orchestratorRuntime.ts`) | Session, review, and dependency projections, plus the timeline feed | Rebuilds from the graph and `store.listEvents()` whenever the graph changes. Runs no simulation. |
+| `RuntimeEngine` (`runtimeEngine.ts`, `runtimeReducer.ts`) | Workspace mount, provider status, worktree and patch lists, notifications | Reducer-driven. Still holds the simulated paths listed [below](#real-vs-simulated). |
 
-Managed by `runtimeReducer.ts`. Includes:
-- connection and daemon status
-- provider health
-- live worktrees
-- patch lifecycle
-- workspace history
-- runtime notifications
-
-The reducer receives dispatched `RuntimeAction` objects and returns a new state snapshot. The engine emits `RuntimeEvent` objects which are received by `RuntimeContext`, which dispatches the appropriate actions.
-
-### 2. OrchestratorRuntime state
-
-A plain object managed directly inside `OrchestratorRuntime`. Includes:
-- `activeSessions: ActiveSession[]`
-- `dependencies: SessionDependency[]`
-- `runtimeQueue: RuntimeQueueEntry[]`
-- `runtimeLoad: RuntimeLoad`
-- `reviewSessions: ReviewSession[]`
-- `timeline: OrchestratorEvent[]`
-- `runtimePlans: RuntimePlan[]`
-- `reasoning: RuntimeReasoning[]`
-- `blockers: RuntimeBlocker[]`
-
-The runtime calls `this.patch(updates)` to merge updates and notify all subscribers.
+The graph state and the runtime mechanics state are kept separate ([ADR-002](docs/ADRs.md#adr-002-dual-singleton-runtime-runtimeengine--orchestratorruntime)). Anything that crosses between them goes through projections such as `graphToActiveSessions` and `graphToReviewSessions`, never through direct writes.
 
 ---
 
-## Event Flow — Runtime Engine
+## Execution Flow (built-in agents)
 
 ```
-User action (e.g. spawnSession)
-  → RuntimeClient.spawnSession(config)
-  → RuntimeBridge.send({ type: 'SPAWN_SESSION', ... })
-  → RuntimeEngine receives command
-  → Engine runs cmdSpawnSession() over multiple setTimeout steps
-  → Engine emits RuntimeEvent { type: 'SESSION_SPAWNED', ... }
-  → RuntimeBridge receives event
-  → RuntimeContext useEffect handler dispatches action
-  → runtimeReducer returns new state
-  → React re-renders
+Goal entry (GoalEntryOverlay)
+  → plannerAgent: provider completion → JSON → planSchema validation
+  → persistPlan: create project, epic, and task nodes + edges; plan_created event
+  → TaskGraphEngine recomputes readyNodeIds → subscribers notified
+
+ExecutionCoordinator.tick() (auto-run) or runNode(id) (manual)
+  → recallContext (memory) + applySkillsForNode (skills)
+  → role dispatch:
+      builder      → createWorktree → LLM (streams if supported) → writeWorkspaceFiles → getGitDiff
+      test-writer  → runWorkspaceCommand (allowlisted) in upstream worktree → testOutputParser
+      reviewer     → loadUpstreamReviewContext (diff, tests, builder summary) → LLM verdict
+  → persistExecution: session data, node metadata, recordTokenUsage, events
+  → on failure: spawnBuilderFixTask / spawnReviewFixTask → new linked node
+  → on approval (human, or reviewer in Autonomous mode): mergeAfterApproval
+      → merge_worktree → remove_worktree; on conflict → spawnMergeFixTask, node blocked
+  → captureMemory at milestones
 ```
+
+The governance mode (`governancePolicy.ts`) decides whether auto-run is enabled and whether merging needs a human approval.
 
 ---
 
-## Event Flow — Orchestrator
+## Persistence
 
-The orchestrator runtime is self-contained. It drives its own simulation:
+| Concern | Where |
+|---|---|
+| Desktop store | SQLite at `app_data_dir/agentos.db` via `rusqlite` ([ADR-001](docs/ADRs.md#adr-001-tauri-first-local-persistence)) |
+| Browser store | `memoryLocalStore`: a fully in-memory store, lost on reload |
+| Schema | `src-tauri/src/db/schema.rs`. v1: `projects`, `graph_nodes`, `graph_edges`, `events`, `sessions`. v2: `agent_memories` with FTS. Migrations are numbered by `user_version` and **only ever appended**. |
+| IPC | `store_commands.rs`, mirrored by `LocalStore` in `src/runtime/store/localStoreTypes.ts` |
+| Boot gate | `usePersistence` runs `store_init` before the shell renders |
+| Event log | `store_append_event` / `store_list_events`. Append-only. Timeline and replay read from it. |
 
-```
-OrchestratorRuntime.boot()
-  → setInterval tickLoad()         // CPU / token / memory fluctuation
-  → setInterval tickTokens()       // session token accumulation
-  → setTimeout initiateReview()    // review handoff after 10s
-  → setTimeout completeReview()    // approval after 35s
-  → setTimeout unblockSession()    // cascade after approval
-
-User action (e.g. escalateBlocker)
-  → useOrchestrator().escalateBlocker(id)
-  → orchestratorRuntime.escalateBlocker(id)
-  → this.patch({ blockers: [...] })
-  → this.pushReasoning({ ... })
-  → all subscribers notified
-  → React re-renders
-```
+Adding a store capability takes four changes: the Tauri command in `store_commands.rs` (registered in `main.rs`), the method on `LocalStore`, and an implementation in both `tauriLocalStore` and `memoryLocalStore`.
 
 ---
 
-## Adding State to OrchestratorRuntime
+## Desktop Bridge
 
-1. Add the field to `OrchestratorState` interface in `orchestratorRuntime.ts`
-2. Add the field to `OrchestratorContextValue` in `OrchestratorContext.tsx` if you need to expose it
-3. Initialize it in `private state = { ... }`
-4. Update it via `this.patch({ yourField: newValue })`
-5. Add any public methods that the UI should be able to call
+All filesystem, git, and process access goes through `getDesktopBridge()` (`src/runtime/desktop/`). UI and runtime code must not import `@tauri-apps/api` for these capabilities.
+
+| Bridge method | Rust command | Web behavior |
+|---|---|---|
+| `pickDirectory`, `validateRepo`, `getPlatform` | `plugin-dialog`, `validate_repo`, `get_platform` | Simulated |
+| `createWorktree`, `mergeWorktree`, `removeWorktree` | `create_worktree`, `merge_worktree`, `remove_worktree` (restricted to `.agentos/worktrees/`) | Simulated |
+| `runWorkspaceCommand` | `run_workspace_command`, checked against `ALLOWED_PREFIXES` | Simulated |
+| `getGitDiff`, `writeWorkspaceFiles`, `readWorkspaceFile`, `searchWorkspace` | Same names | Simulated |
+| `discoverSkills` | `skills_commands::discover_skills` | Bundled skills only |
+
+All of these are **one-shot** calls. No long-lived processes are spawned yet. The [first-release target](#first-release-target-architecture) adds a process host for that.
 
 ---
 
-## Adding State to RuntimeEngine
+## Real vs Simulated
 
-1. Add the field to `RuntimeState` in `runtimeReducer.ts`
-2. Add an initial value in `initialState`
-3. Add a new action type to `RuntimeAction` union
-4. Handle it in the reducer `switch`
-5. Add a new event type to `RuntimeEventType` in `runtimeTypes.ts`
-6. Emit the event from `runtimeEngine.ts`
-7. Dispatch the action from `RuntimeContext.tsx`
+The PRD forbids presenting simulated behavior as real. Current state:
+
+| System | State |
+|---|---|
+| Graph, events, sessions, memory persistence | **Real** (desktop SQLite) and in-memory on the web |
+| Planner, builder, reviewer, tester LLM calls | **Real**: Ollama and OpenAI-compatible providers (Anthropic, OpenAI), with streaming where supported |
+| Worktrees, merge, cleanup, diff, file write, allowlisted commands | **Real** on desktop, simulated on the web |
+| Cost metering, replay, memory recall, skills loop | **Real** |
+| Codex and Claude Code sessions | **Missing**. Sprints 14, 16, and 17. |
+| Session pause, resume, takeover, and inject (`AgentSession.tsx`) | **Simulated**. Local React state and canned `runtimeMockData` lines. |
+| Permission escalations | **Simulated** trigger (`SIMULATE_ESCALATION`), but approving one really re-runs the command |
+| `PermissionsPanel` | **Display only**. The Rust allowlist is the only enforcement. |
+| Sandbox status | **Simulated**. Set to "healthy" on a timer during mount. |
+| Runtime daemon (CPU, load, reconnects) | **Simulated** browser singleton (`runtimeDaemon.ts`) |
+| Repo binding | **Global**. One `localStorage` key, not stored per project. |
+
+The full list, with a fix assigned for each, is in [GAP_ANALYSIS.md → Simulated or Unenforced Surfaces](docs/GAP_ANALYSIS.md#simulated-or-unenforced-surfaces).
+
+---
+
+## First-Release Target Architecture
+
+What changes for the [first release](docs/ROADMAP.md#first-release-sprints-1422). Modules marked *(planned)* don't exist yet.
+
+```
+┌──────────────────────────────────────────────────────────────────────┐
+│  UI: Board · Card (activity feed, evidence, review) · Supervisor inbox│
+└───────────────┬──────────────────────────────────────────────────────┘
+┌───────────────▼──────────────────────────────────────────────────────┐
+│  TaskGraphEngine (+ edit/delete/assignee ops)   Event log            │
+└───────────────┬──────────────────────────────────────────────────────┘
+┌───────────────▼──────────────────────────────────────────────────────┐
+│  ExecutionCoordinator                                                │
+│    dependency check (manual + auto) → PolicyEngine check → dispatch  │
+└──────┬─────────────────────┬──────────────────────┬──────────────────┘
+       │                     │                      │
+┌──────▼───────────┐ ┌───────▼─────────────┐ ┌──────▼──────────────────┐
+│ PolicyEngine     │ │ Runner interface    │ │ ContextPacket builder   │
+│ (planned)        │ │ (planned)           │ │ (planned)               │
+│ layered policy × │ │ BuiltinRunner       │ │ brief · repo rules ·    │
+│ runner caps →    │ │ ClaudeCodeRunner    │ │ criteria · decisions ·  │
+│ allow / refuse   │ │ CodexRunner         │ │ memory · skills ·       │
+│                  │ │ declared caps       │ │ upstream handoff        │
+└──────┬───────────┘ └───────┬─────────────┘ └─────────────────────────┘
+       │ permission requests │ normalized events
+┌──────▼─────────────────────▼─────────────────────────────────────────┐
+│  Supervisor inbox (planned): questions · proposals · permissions ·   │
+│  merge approvals → decision events → recheck against target          │
+└──────────────────────────────────────────────────────────────────────┘
+       │
+┌──────▼───────────────────────────────────────────────────────────────┐
+│  Process host (planned, Tauri) — long-lived runner processes over    │
+│  stdio JSON-RPC; Node sidecar for Claude Agent SDK; Codex App Server │
+│  Workspace binding: repo per project · base commit · ports · sandbox │
+└──────────────────────────────────────────────────────────────────────┘
+```
+
+| Component | Decision | Sprint |
+|---|---|---|
+| `Runner` / `RunnerSession` and declared capabilities | [ADR-005](docs/ADRs.md#adr-005-runner-interface-with-declared-capabilities) | S14, S16, S17 |
+| Board edits as graph mutations, human assignees | [ADR-004](docs/ADRs.md#adr-004-board-as-the-primary-surface-over-the-graph) | S15 |
+| Workspace binding, base commit, ports, sandbox | [ADR-006](docs/ADRs.md#adr-006-enforced-governance-and-a-single-supervisor-inbox) (enforcement) | S18 |
+| Policy engine and supervisor inbox | [ADR-006](docs/ADRs.md#adr-006-enforced-governance-and-a-single-supervisor-inbox) | S19 |
+| Context packets, handoffs, restart reconciliation | PRD area 5 | S20 |
+| Approvals and evidence bound to revisions | [ADR-007](docs/ADRs.md#adr-007-approvals-bind-to-exact-revisions) | S21 |
+
+**Effect on existing layers.**
+- `RuntimeEngine`'s simulated interventions are replaced by `RunnerSession` operations, or hidden when a runner lacks the capability.
+- `OrchestratorRuntime` keeps projecting, with runner events added to the timeline.
+- New session and revision fields require an append-only migration (schema v3).
+
+---
+
+## Extending the Runtime
+
+### Adding a graph-backed feature
+1. Represent it as node metadata, an edge, or an event. Change `src/types/graph.ts` only when necessary, because it's the contract shared by the store, UI, and agents.
+2. Write through `TaskGraphEngine` or `store.appendEvent`.
+3. Add a pure projection function (`*Projections.ts` or `graphProjections.ts`) with a test.
+4. Read it in the UI through a hook. Never through mock data.
+
+### Adding an event type
+Runtime events use `SCREAMING_SNAKE_CASE` and orchestrator events use `snake_case`. Map new types in `eventProjection.ts` and keep the existing mappings stable, because replay depends on them.
+
+### Adding state to `RuntimeEngine`
+1. Add the field to `RuntimeState` in `runtimeReducer.ts`, with an initial value.
+2. Add a `RuntimeAction` variant and handle it in the reducer.
+3. Add the `RuntimeEventType` in `runtimeTypes.ts` and emit it from `runtimeEngine.ts`.
+4. Dispatch it from `RuntimeContext.tsx`.
+
+### Adding state to `OrchestratorRuntime`
+It should be derived from the graph or events in `hydrateFromStore()`. If it can't be derived, it probably belongs in the graph.
+
+---
+
+## Design Constraints
+
+- **Singletons own state. React subscribes.** Updates go through each singleton's `patch()`, `transitionNode()`, or reducer.
+- **The graph is canonical. Views are projections.** No feature should be added on a mock path.
+- **The event log is append-only.** Don't reintroduce in-memory-only or capped timelines.
+- **Desktop and web capabilities are split.** Native features must check the bridge. The web build simulates and must say so.
+- **Agent prompts are assembled in agent files** from graph metadata, recalled memory, and bound skills. Don't copy graph state into UI-only stores.
+- **Capabilities are declared, not faked.** Once the runner interface lands, controls are enabled only by what the runner declares (ADR-005).
+- **Human decisions are terminal and logged.** An agent can't undo an override or an approval.
 
 ---
 
@@ -175,210 +250,22 @@ User action (e.g. escalateBlocker)
 
 | File | Purpose |
 |---|---|
-| `src/types/index.ts` | All shared TypeScript types |
-| `src/runtime/runtimeTypes.ts` | Runtime event + command types |
-| `src/runtime/runtimeReducer.ts` | Runtime state shape + reducer |
-| `src/runtime/runtimeEngine.ts` | Command handlers + event emitters |
-| `src/runtime/runtimeDaemon.ts` | Daemon simulation |
-| `src/runtime/runtimeBridge.ts` | Engine ↔ context bridge |
-| `src/runtime/runtimeClient.ts` | Public API for UI to call |
-| `src/runtime/orchestratorRuntime.ts` | Orchestration singleton |
-| `src/context/RuntimeContext.tsx` | Runtime state provider + actions |
-| `src/context/OrchestratorContext.tsx` | Orchestration state provider + actions |
-| `src/data/mockOrchestration.ts` | Demo sessions, reviews, timeline |
-| `src/data/mockPlanning.ts` | Demo planner, plan, reasoning, blockers |
-| `src/runtime/desktop/desktopTypes.ts` | Bridge interface + response types |
-| `src/runtime/desktop/desktopBridge.ts` | Environment detection + bridge factory |
-| `src/runtime/desktop/tauriBridge.ts` | Tauri IPC implementations (desktop only) |
-| `src/runtime/desktop/webBridge.ts` | Browser fallback (simulated responses) |
-| `src/types/graph.ts` | Graph store entity types (Project, GraphNode, GraphEdge, StoredEvent) |
-| `src/runtime/store/index.ts` | `getLocalStore()` factory — Tauri SQLite or in-memory fallback |
-| `src/runtime/store/tauriLocalStore.ts` | Tauri IPC wrappers for store commands |
-| `src/hooks/usePersistence.ts` | Boot-time `store_init`; first-run system event |
-| `src-tauri/src/main.rs` | Tauri application entry point |
-| `src-tauri/src/commands.rs` | Rust command handlers (git, worktrees, allowlisted cmds) |
-| `src-tauri/src/db/` | SQLite schema migrations + CRUD (`rusqlite`) |
-| `src-tauri/src/store_commands.rs` | Tauri IPC handlers for LocalStore |
-| `src-tauri/tauri.conf.json` | Window config, bundle settings, plugins |
-
----
-
-## Design Constraints
-
-**No arbitrary agent execution.** The runtime simulates agent behaviour but does not call real LLM APIs or execute real shell commands in this version. All session events are scripted simulations. PTY execution is a future milestone.
-
-**Desktop bridge is the filesystem/git seam.** All real system access for repos, worktrees, and commands routes through `getDesktopBridge()` in `src/runtime/desktop/`. UI and runtime layers must never import `@tauri-apps/api` directly for these capabilities.
-
-**Local store is the persistence seam.** All durable graph/event/session storage routes through `getLocalStore()` in `src/runtime/store/`. The factory resolves to `tauriLocalStore` (SQLite via Tauri IPC) in desktop mode and `memoryLocalStore` (no-op fallback) in browser preview. Adding a new store capability means adding a Tauri command in `store_commands.rs`, a method on `LocalStore`, and implementations in both stores.
-
-**Observer pattern, not Redux.** State updates go through `patch()` on the singleton, which notifies all subscribers synchronously. React contexts hold a shallow copy and call `setState` on each notification.
-
-**Separation of runtime and orchestration.** The `RuntimeEngine` handles session lifecycle mechanics (spawn, worktree, patch, diagnostics). The `OrchestratorRuntime` handles coordination and supervision (multi-session dependencies, plans, reasoning, reviews). They are independent and do not share state.
-
-**Human override is always terminal.** Any public method exposed on `orchestratorRuntime` is a human action. Human actions are logged to the reasoning feed with `decisionType: 'human_override'`. They cannot be undone by the orchestrator.
-
----
-
-## What Is Simulated vs Real
-
-This table clarifies the current architecture boundary. The interfaces are designed so that real implementations slot in without changing the UI or orchestration layers.
-
-| System | Current state | Real version (roadmap) |
-|---|---|---|
-| Session execution | Agent loop simulated — no real LLM calls | PTY bridge via Tauri IPC (v2.2) |
-| Git worktrees | `git worktree add` via Rust (v2.1 ✓) | Already real in desktop mode |
-| Command execution | Allowlisted via Rust `run_workspace_command` (v2.1 ✓) | PTY / streaming stdout (v2.2) |
-| Git diff | `git diff` via Rust `get_git_diff` (v2.1 ✓) | Already real in desktop mode |
-| Provider calls | Ollama: real HTTP ping. Others: mock. | Full streaming API calls (v2.2) |
-| Folder picker | Native OS picker via `plugin-dialog` (v2.0 ✓) | Already real in desktop mode |
-| Repo detection | Rust reads `.git/HEAD` directly (v2.0 ✓) | Already real in desktop mode |
-| Platform info | `std::env::consts` from Rust (v2.0 ✓) | Already real in desktop mode |
-| File editing | Not implemented | Guarded editor bridge (v2.2) |
-| Daemon process | Browser singleton, no background process | Tauri sidecar process (v2.3) |
-| Persistent storage | SQLite via Tauri in desktop mode (Phase A Sprint 1 ✓); UI not yet hydrated from store | TaskGraphEngine + orchestrator hydration (Phase A Sprint 2) |
-| Remote runners | Not implemented | Remote runner protocol (v3.0) |
-| Plugin execution | Not implemented | Sandboxed plugin runtime (v3.2) |
-
-The architectural separation between `RuntimeEngine` (mechanics) and `OrchestratorRuntime` (coordination) is real and intentional — not a simulation concern. Both singletons, the context pattern, the event types, and the type system are production-quality foundations that real execution layers will build on top of.
-
----
-
-## Target Architecture (Future State)
-
-This section describes the architecture AgentOS is evolving toward, as defined in [docs/PRD.md](docs/PRD.md). **LocalStore** shipped in Phase A Sprint 1; modules marked **(planned)** are not yet implemented.
-
-### Core Principle
-
-**The task graph is the source of truth. The codebase is a projection of that graph.**
-
-All UI views — Kanban, sessions, timeline, cost, worktrees — are **projections** of graph state and the append-only event log. They are not independent data sources.
-
-### Target Layer Diagram
-
-```
-┌──────────────────────────────────────────────────────────────────┐
-│  Agent Observatory — React UI                                    │
-│  Graph · Timeline · Worktrees · Governance · Cost · Replay       │
-│  (all views are projections — no independent mock state)         │
-└──────────────────────────┬───────────────────────────────────────┘
-                           │
-┌──────────────────────────▼───────────────────────────────────────┐
-│  Context Providers (unchanged)                                   │
-│  OrchestratorContext · RuntimeContext                            │
-└──────────┬───────────────────────────────────┬───────────────────┘
-           │                                   │
-┌──────────▼──────────────┐        ┌───────────▼──────────────────┐
-│  OrchestratorRuntime    │        │  RuntimeEngine               │
-│  (evolves to graph      │        │  (session/worktree mechanics)│
-│   executor coordinator) │        │                              │
-└──────────┬──────────────┘        └───────────┬──────────────────┘
-           │                                   │
-           └──────────────┬────────────────────┘
-                          │
-           ┌──────────────▼───────────────────────────────────────┐
-           │  TaskGraphEngine (planned)                           │
-           │  src/runtime/taskGraphEngine.ts                      │
-           │                                                      │
-           │  • canonical store: epics, tasks, edges              │
-           │  • executor: schedules ready nodes by dependency     │
-           │  • ownership: agent role per node                    │
-           │  • outcomes: patch refs, test results, costs         │
-           └──────────┬───────────────────────┬───────────────────┘
-                      │                       │
-        ┌─────────────▼──────────┐  ┌─────────▼────────────────────┐
-        │  EventLog (planned)    │  │  AgentOrganization (planned) │
-        │  append-only store     │  │  planner · builder · reviewer│
-        │  feeds Timeline+Replay │  │  · tester · research · docs  │
-        └─────────────┬──────────┘  └─────────┬────────────────────┘
-                      │                       │
-        ┌─────────────▼───────────────────────▼────────────────────┐
-        │  LocalStore (Sprint 1 ✓) — SQLite via Tauri              │
-        │  graph nodes · events · sessions · (memory/cost planned) │
-        └─────────────┬────────────────────────────────────────────┘
-                      │
-        ┌─────────────▼────────────────────────────────────────────┐
-        │  DesktopBridge + ProviderRegistry (exists, extending)    │
-        │  worktrees · allowlisted commands · LLM inference        │
-        └──────────────────────────────────────────────────────────┘
-```
-
-### TaskGraphEngine (planned)
-
-Central coordinator. Replaces the current pattern where `mockTasks`, `mockPlanning`, and `OrchestratorRuntime` simulation are disconnected.
-
-Responsibilities:
-- **Store** — epics, tasks, dependency edges, acceptance criteria, risk scores
-- **Execute** — identify ready nodes (all dependencies satisfied), assign to agent roles
-- **Update** — transition node status; create new nodes from test failures or replanning
-- **Project** — expose read models for Kanban columns, graph SVG, timeline correlation
-
-`OrchestratorRuntime` evolves from a self-contained simulator into a **graph executor coordinator** that delegates scheduling decisions to `TaskGraphEngine` and logs reasoning for every transition.
-
-### Event Log (planned)
-
-Append-only store of every runtime action. Unblocks:
-- **Pillar 5** — Execution Timeline (durable, not capped at 60 items)
-- **Pillar 6** — Replay Engine (reconstruct any decision chain)
-- **Pillar 13** — Cost Accounting (aggregate token usage per event)
-
-Event schema extends existing `TraceEvent` and `OrchestratorEvent` types. All agents, human overrides, and system actions write to the log before updating graph state.
-
-### Projection Model
-
-| View | Projection of |
-|------|---------------|
-| Task Board (Kanban) | Graph nodes filtered by status column |
-| Runtime Graph (SVG) | Graph nodes + dependency edges |
-| Orchestrator Timeline | Event log, global scope |
-| Session Timeline | Event log, filtered by session/node |
-| Worktree list | Graph nodes with active worktree binding |
-| Cost dashboard | Event log aggregated by epic/task |
-| Review panel | Graph node in `awaiting_review` state + patch ref |
-
-Mock data in `src/data/` is replaced incrementally as each projection binds to real stores. See [docs/ROADMAP.md](docs/ROADMAP.md) Phase A → B migration plan.
-
-### Agent Organization (planned)
-
-Agents are **workers**, not user-facing chatbots. The user interacts with:
-- Goal entry (starts planning)
-- Observatory (supervises graph + timeline)
-- Approval gates (merge, deploy, destructive actions)
-
-Agent roles map to graph node types:
-
-| Node type | Agent role |
-|-----------|------------|
-| epic (planning) | Planner |
-| task (implementation) | Builder |
-| task (review gate) | Reviewer |
-| task (verification) | Tester |
-
-Assignment is automatic from graph topology. `AgentsView` becomes a registry/health panel, not a persona picker.
-
-### Governance Layer (planned)
-
-Sits above `TaskGraphEngine` and `RuntimeEngine`:
-
-- **Mode selector** — Manual / Assisted / Autonomous / Full Auto (per project)
-- **Gate registry** — configurable checkpoints (merge, delete, install, deploy)
-- **Audit trail** — every human override writes to event log with `decisionType: 'human_override'`
-
-Existing `PermissionEscalationModal`, `TakeoverPanel`, and Rust allowlist become the enforcement layer for gates.
-
-### Memora Integration Point (future)
-
-Pillar 11 (Persistent Agent Memory) and Pillar 6 (Replay) expose a stable read API over the event log and graph store for external provenance systems (e.g., Memora). Not a Year 1 dependency.
-
-### Migration Path
-
-Current code is designed for incremental migration:
-
-1. ~~Add `LocalStore` behind existing bridge interfaces~~ **Done (Sprint 1)**
-2. Add `TaskGraphEngine`; wire `OrchestratorRuntime` to read from `LocalStore` instead of mocks
-3. Replace `mockTasks` / `mockPlanning` imports in UI with graph projections
-4. Add real agent loop calling `ProviderRegistry` inference
-5. Wire governance gates to merge flow
-
-No UI rewrite required — projections swap data sources behind the same components.
-
-See [docs/GAP_ANALYSIS.md](docs/GAP_ANALYSIS.md) for current status per pillar.
+| `src/types/graph.ts` | Graph entity contract (Project, GraphNode, GraphEdge, StoredEvent) |
+| `src/types/index.ts` | Shared UI and runtime types |
+| `src/runtime/taskGraphEngine.ts`, `graphExecutor.ts` | Canonical graph and readiness |
+| `src/runtime/executionCoordinator.ts`, `execution/` | Dispatch, persistence, fix spawns, merge |
+| `src/runtime/agents/` | Planner, builder, reviewer, and test-writer prompts and calls |
+| `src/runtime/inference/`, `providers/` | Model routing and provider bridges |
+| `src/runtime/graphProjections.ts`, `orchestrationProjection.ts`, `sessionProjection.ts`, `agentProjections.ts`, `workspaceProjections.ts`, `providerProjections.ts` | Read models |
+| `src/runtime/eventProjection.ts` | Event → timeline mapping (stable, because replay depends on it) |
+| `src/runtime/orchestratorRuntime.ts` | Graph and event projection singleton |
+| `src/runtime/runtimeEngine.ts`, `runtimeReducer.ts`, `runtimeBridge.ts`, `runtimeDaemon.ts` | Workspace and provider mechanics, plus the remaining simulations |
+| `src/runtime/governance/governancePolicy.ts`, `governancePermissions.ts` | Mode policy and the permission display |
+| `src/runtime/memory/`, `skills/`, `cost/`, `replay/` | Memory, skills loop, cost metering, replay |
+| `src/runtime/store/` | `LocalStore` interface and both implementations |
+| `src/runtime/desktop/` | Desktop bridge seam |
+| `src/context/` | Subscription providers |
+| `src-tauri/src/db/` | SQLite schema and CRUD |
+| `src-tauri/src/store_commands.rs` | Store IPC |
+| `src-tauri/src/commands.rs` | Git, worktrees, allowlisted commands, workspace file I/O |
+| `src-tauri/src/skills_commands.rs` | Skill discovery |

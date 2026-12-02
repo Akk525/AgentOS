@@ -107,7 +107,7 @@ export function RoadmapView() {
               AgentOS development plan
             </div>
             <p className="text-[11px] text-slate-600 mt-0.5">
-              Pillar-based phases toward Year 1 and Year 2 success.
+              Shipped phases, the first release, and what comes after.
             </p>
           </div>
           <div className="text-right">

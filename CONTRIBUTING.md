@@ -16,7 +16,7 @@ npm run build        # production build (also runs tsc)
 npm run lint         # ESLint
 ```
 
-**Default mode is the Tauri desktop app** with SQLite persistence (`src/runtime/store/`). Browser preview (`npm run dev:web`) simulates the runtime with no durable storage. Orchestration UI still uses mock data in `src/data/` until TaskGraphEngine wires to `LocalStore`.
+**Default mode is the Tauri desktop app** with SQLite persistence (`src/runtime/store/`). Browser preview (`npm run dev:web`) uses an in-memory store. The task graph engine (`TaskGraphEngine`) is the canonical work representation; Kanban, Plan, and Sessions are graph projections. See [docs/ROADMAP.md](docs/ROADMAP.md) for sprint status and [docs/GAP_ANALYSIS.md](docs/GAP_ANALYSIS.md) for remaining gaps.
 
 ---
 
@@ -57,13 +57,15 @@ RuntimeEngine / OrchestratorRuntime  →  Context Provider  →  React UI
 
 ---
 
-## Adding Mock Data
+## Adding Graph-Backed Data
 
-Demo data lives in:
-- `src/data/mockOrchestration.ts` — sessions, dependencies, load, reviews, timeline
-- `src/data/mockPlanning.ts` — planner session, plan, subtasks, reasoning, blockers
+Mock data was removed in Sprint 13. Every view reads from the task graph, the event log, or session records.
 
-The orchestrator runtime imports these at startup. Add to the arrays and the UI will pick up the changes on next boot.
+1. Store the data as node metadata, an edge, or an event, written through `TaskGraphEngine` or `store.appendEvent`.
+2. Add a pure projection function (`src/runtime/*Projections.ts` or `graphProjections.ts`) with a `*.test.ts`.
+3. Expose it through a hook in `src/hooks/` and read it in the component.
+
+For demo content in the browser preview, extend the opt-in seed in `src/data/demoGraphSeedData.ts`. ARCHITECTURE.md → "Extending the Runtime" has the full recipe.
 
 ---
 
@@ -75,7 +77,6 @@ The orchestrator runtime imports these at startup. Add to the arrays and the UI 
 | Hooks | `useXxx.ts` |
 | Runtime singletons | `xxxRuntime.ts`, `xxxEngine.ts` |
 | Types | `PascalCase` for interfaces, `camelCase` for type aliases |
-| Mock data exports | `mockXxx` prefix |
 | Event type strings | `SCREAMING_SNAKE_CASE` in runtimeTypes, `snake_case` in OrchestratorEventType |
 
 ---
@@ -93,16 +94,7 @@ The orchestrator runtime imports these at startup. Add to the arrays and the UI 
 
 ## Design System
 
-The UI uses a dark glassmorphism design system. Key classes:
-
-```css
-glass           /* bg-white/[0.03] backdrop-blur-xl */
-glass-strong    /* bg-white/[0.06] backdrop-blur-xl */
-scrollbar-thin  /* custom thin scrollbar */
-grid-overlay    /* subtle grid background texture */
-```
-
-Custom colour scale: `crimson-*` (brand red), plus standard Tailwind for accents.
+Tokens, colors, type (IBM Plex Sans), and layout rules are defined in [`.interface-design/system.md`](.interface-design/system.md), with the token values in `src/index.css` and `tailwind.config.js`. In new code, use the semantic names (`bg-panel`, `text-ink-2`, `bg-signal/10`). The legacy palette names are remapped and kept only for compatibility.
 
 **Motion:** always use `framer-motion`. Keep durations short (0.15–0.3s). Use `AnimatePresence` for mount/unmount. The runtime should feel calm, not animated for its own sake.
 
@@ -113,19 +105,20 @@ Custom colour scale: `crimson-*` (brand red), plus standard Tailwind for accents
 Before submitting a PR:
 
 - [ ] `npm run build` passes with no TypeScript errors
-- [ ] `npm run lint` passes
+- [ ] `npm run typecheck` and `npm run test` pass
+- [ ] `npm run lint` passes on the files you touched (repo-wide lint has failures that predate current work)
 - [ ] New components follow existing patterns (glass cards, monospace text, motion)
 - [ ] New types are added to `src/types/index.ts`
-- [ ] Mock data is in `src/data/`, not hardcoded in components
+- [ ] New data comes from graph, event, or session projections, not hardcoded in components
+- [ ] Simulated behavior is labeled in the UI and listed in `docs/GAP_ANALYSIS.md`
 - [ ] No `console.log` left in production code
 - [ ] PR description clearly explains what changed and why
 
 ---
 
-## What Not to Do
+## Ground Rules
 
-- Do not add a global state manager (Redux, Zustand, Jotai). The observer pattern is intentional.
-- Do not add real backend calls, databases, or cloud services.
-- Do not add autonomous agent loops that run without human visibility.
-- Do not break the controlled autonomy model — agents must not execute without supervision.
-- Do not add motion that is distracting. The runtime should feel calm, not gamified.
+- Runtime singletons own state, and React subscribes to them. The observer pattern is intentional, so don't add a global state manager.
+- Persistence is local: SQLite through `getLocalStore()`. Cloud services stay optional providers, never requirements.
+- Agents run under supervision. Every run is visible on its card, follows the project's governance mode, and logs its decisions to the event log.
+- Keep motion calm. The runtime should feel quiet, not gamified.

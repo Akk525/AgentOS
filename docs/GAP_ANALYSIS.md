@@ -1,274 +1,213 @@
 # AgentOS — Gap Analysis
 
-Current implementation status mapped against the [future-state PRD](PRD.md). This document is updated as pillars move from partial to complete.
+Current implementation status against the [PRD](PRD.md)'s first-release requirements, organized by capability area. Sprint numbers refer to [ROADMAP.md](ROADMAP.md).
 
-**Legend:** ✅ Exists · ⚠️ Partial · ❌ Missing
+**Last re-scored:** 2026-12-02, against the working tree, which includes the uncommitted Sprint 13 board-first shell.
 
----
+**Legend:** ✅ Meets the first-release requirement · ⚠️ Partial · ❌ Missing · 🎭 Shown in the UI but simulated or not enforced
 
-## Summary Matrix
-
-| # | Pillar | Status | Maturity |
-|---|--------|--------|----------|
-| 1 | Project Planning | ⚠️ Partial | UI + types + mock plan |
-| 2 | Task Graph Engine | ⚠️ Partial | TaskGraphEngine + executor; UI partially wired |
-| 3 | Agent Organization | ⚠️ Partial | Full agent loop + governance modes (Sprint 6–8) |
-| 4 | Worktree Runtime | ⚠️ Partial | Create + merge + remove (Sprint 8); push/cleanup at scale deferred |
-| 5 | Execution Timeline | ⚠️ Partial | Durable store + hydrate; sessions still simulated |
-| 6 | Replay Engine | ⚠️ Partial | Step-through replay (Sprint 10); branch exploration deferred |
-| 7 | Human Governance | ⚠️ Partial | Governance modes enforced at runtime (Sprint 8); audit/replay integration deferred |
-| 8 | Approval Gates | ⚠️ Partial | Merge gate + conflict fix spawn (Sprint 8–9); file-delete gates deferred |
-| 9 | Multi-Model Runtime | ⚠️ Partial | Inference + planner (S5); builder/reviewer execution |
-| 10 | Skills Framework | ⚠️ Partial | SKILL.md loader + agentic executor (Sprint 12); MCP deferred |
-| 11 | Persistent Agent Memory | ⚠️ Partial | Per-project memory + recall (Sprint 11) |
-| 12 | Testing & Verification | ⚠️ Partial | Test-writer agent runs tests on graph (Sprint 7); coverage gates deferred |
-| 13 | Cost Accounting | ⚠️ Partial | Real metering + rollups (Sprint 9); budgets deferred |
-| 14 | Local First | ⚠️ Partial | Tauri-first + SQLite store (Sprint 1); orchestrator not hydrated |
-| 15 | Agent Observatory | ⚠️ Mostly exists | Comprehensive shell; LogsView fixed; storage diagnostics added |
+> **Revision note (December 2026).** This document previously scored the 15 June-2026 pillars. It now scores the PRD's nine capability areas against **first-release** requirements only. Items for Next or Later are listed but not scored. The [PRD's pillar mapping](PRD.md#appendix-pillar-mapping) shows where each pillar went.
 
 ---
 
-## Architectural Pivot Required
+## Summary
 
-The PRD centers the **task graph** as source of truth. The current codebase has three disconnected work representations:
+| # | Capability area | Status | Biggest gap | Closing sprint |
+|---|---|---|---|---|
+| 1 | Planning and the Board | ⚠️ Partial | Cards can't be edited, split, or reassigned. No human assignees. | S15 |
+| 2 | Execution Graph and Scheduling | ⚠️ Partial | Manual Run skips the dependency check | S15 |
+| 3 | Agent Sessions and Runners | ❌ Missing | No Codex or Claude Code adapters, runner interface, follow-up, or interrupt | S14, S16, S17 |
+| 4 | Governance and the Supervisor Inbox | ⚠️ Partial 🎭 | Permissions are display-only. No inbox, enforcement check, or layered policy. | S19 |
+| 5 | Shared Context and Handoffs | ⚠️ Partial | Context isn't saved per run. Handoff only reaches the reviewer. Restart recovery is unverified. | S20 |
+| 6 | Workspaces | ⚠️ Partial 🎭 | Repo path is global. No base commit, per-repo commands, or ports. Sandbox status is simulated. | S18 |
+| 7 | Review, Verification, and Merge | ⚠️ Partial | Approval isn't tied to a revision. No line-level comments or criteria-linked evidence. | S21 |
+| 8 | Live Agent Collaboration | — | Not required for the first release | Next |
+| 9 | Observability, Replay, and Cost | ✅ Meets the first release for built-in agents | External runner events and usage aren't captured yet | S14, S16, S17 |
 
-```mermaid
-flowchart TB
-  subgraph today [Current Architecture]
-    MockTasks[mockTasks Kanban]
-    RuntimePlan[RuntimePlan subtasks]
-    Orchestrator[OrchestratorRuntime simulation]
-    MockTasks -.->|disconnected| RuntimePlan
-    RuntimePlan --> Orchestrator
-  end
-
-  subgraph future [Target Architecture]
-    Goal[User Goal]
-    TaskGraph[TaskGraphEngine]
-    AgentOrg[AgentOrganization]
-    Worktrees[WorktreeRuntime]
-    Codebase[Codebase projection]
-    Goal --> TaskGraph
-    TaskGraph --> AgentOrg
-    AgentOrg --> Worktrees
-    Worktrees --> Codebase
-    TaskGraph -->|source of truth| Observatory[Agent Observatory UI]
-  end
-```
-
-**Required pivot:** Replace parallel mock systems with a single graph store. Kanban, sessions, timeline, and cost views become read-only projections.
+**Overall:** The graph, the event log, and the built-in agent loop (plan → build → test → review → merge) are real and persistent. Most of what's missing for the first release is in three places: **external runners** (area 3), **enforcement** (areas 4 and 6), and **user control over the plan** (area 1). Areas 3 and 6 also show some capabilities in the UI that are simulated. The PRD forbids that ("missing capabilities are shown, not faked"), so they're flagged with 🎭.
 
 ---
 
-## Pillar Detail
+## Area Detail
 
-### Pillar 1: Project Planning
+### 1. Planning and the Board
 
-| | |
-|---|---|
-| **Status** | ⚠️ Partial |
-| **Existing assets** | `RuntimePlan`, `PlanSubtask`, `RuntimeReasoning`, `RuntimeBlocker` in [`src/types/index.ts`](../src/types/index.ts); [`mockPlanning.ts`](../src/data/mockPlanning.ts); [`RuntimePlanView.tsx`](../src/components/orchestration/RuntimePlanView.tsx); [`NewTaskModal.tsx`](../src/components/tasks/NewTaskModal.tsx) |
-| **Gap** | No goal entry flow; no epics; no acceptance criteria, risk assessment, or cost estimates on tasks; no real planner agent; tasks and plans are separate data sources |
-| **Priority** | High — entry point for Year 1 |
+| First-release requirement | Status | Evidence / gap |
+|---|---|---|
+| Goal → epics and cards with criteria and dependencies | ✅ | [`plannerAgent.ts`](../src/runtime/agents/plannerAgent.ts), [`planSchema.ts`](../src/runtime/planner/planSchema.ts), [`persistPlan.ts`](../src/runtime/planner/persistPlan.ts) (Sprint 5) |
+| Suggested assignee per card | ⚠️ | The planner assigns a built-in role (builder, test-writer, reviewer). It can't assign a specific runner or a human. |
+| Create, edit, split, reorder, delete, and reassign cards | ❌ | UI components never call node or edge mutations on `TaskGraphEngine`. The store already supports `deleteNode` and `deleteEdge` ([`localStoreTypes.ts`](../src/runtime/store/localStoreTypes.ts)), but the engine has no delete method. |
+| Board with four lanes, list view, search, *Needs attention* | ✅ | [`TaskBoard.tsx`](../src/components/tasks/TaskBoard.tsx), [`taskBoardStatus.ts`](../src/components/tasks/taskBoardStatus.ts) (Sprint 13, uncommitted) |
+| Blocked card names its prerequisite | ⚠️ | `getBlockedNodes()` exists in [`taskGraphEngine.ts`](../src/runtime/taskGraphEngine.ts). Check whether the card shows *which* prerequisite blocks it. |
+| Human assignees on the same board | ❌ | There's no assignee model. `actor: 'human'` exists only on trace events. |
+| Edit the plan before work starts | ❌ | Auto-run is on by default, so ready cards start as soon as the plan is saved if a workspace is mounted. |
 
----
+**Later (not scored):** plan change review, issue and PR intake, plan templates.
 
-### Pillar 2: Task Graph Engine
+### 2. Execution Graph and Scheduling
 
-| | |
-|---|---|
-| **Status** | ⚠️ Partial |
-| **Existing assets** | `PlanSubtask.dependsOn[]`; [`RuntimeGraph.tsx`](../src/components/orchestration/RuntimeGraph.tsx); blocker simulation in [`orchestratorRuntime.ts`](../src/runtime/orchestratorRuntime.ts) |
-| **Gap** | `TaskGraphEngine` shipped (Sprint 2); Kanban + Plan on graph; sessions/orchestration graph still hardcoded; Dashboard/Sessions still on `mockTasks` |
-| **Priority** | Critical — blocks most other Year 1 work |
+| First-release requirement | Status | Evidence / gap |
+|---|---|---|
+| Graph in `LocalStore` is the canonical record | ✅ | [`taskGraphEngine.ts`](../src/runtime/taskGraphEngine.ts) over SQLite ([`src-tauri/src/db/`](../src-tauri/src/db/)) and the in-memory store on the web |
+| The same dependency check for manual and automatic dispatch | ❌ | `tick()` uses `readyNodeIds`, but `runNode()` ([`executionCoordinator.ts:166`](../src/runtime/executionCoordinator.ts)) only checks node type, role, and repo path. A blocked card can be started by hand. |
+| Failures create linked follow-up cards | ✅ | [`spawnBuilderFixTask.ts`](../src/runtime/execution/spawnBuilderFixTask.ts), [`spawnReviewFixTask.ts`](../src/runtime/execution/spawnReviewFixTask.ts), [`spawnMergeFixTask.ts`](../src/runtime/execution/spawnMergeFixTask.ts) |
+| Views are projections only | ✅ | Mock data removed in Sprint 13. Views use [`graphProjections.ts`](../src/runtime/graphProjections.ts), [`orchestrationProjection.ts`](../src/runtime/orchestrationProjection.ts), and the `*Projections.ts` modules. |
 
----
+**Next (not scored):** bounded parallel execution. The coordinator currently refuses a second run (`'Another task is already running'`).
 
-### Pillar 3: Agent Organization
+### 3. Agent Sessions and Runners
 
-| | |
-|---|---|
-| **Status** | ⚠️ Partial |
-| **Existing assets** | Builder, test-writer, reviewer agents + execution coordinator (Sprint 6–7); role assignment from planner graph; [`testWriterAgent.ts`](../src/runtime/agents/testWriterAgent.ts) |
-| **Gap** | No agent registry service; no spawn/kill/scale; governance modes deferred (Sprint 8) |
-| **Priority** | High — needed for real agent loop |
+| First-release requirement | Status | Evidence / gap |
+|---|---|---|
+| Runner interface with capability declaration | ❌ | The coordinator calls `runBuilderForNode`, the tester, and the reviewer directly. |
+| Claude Agent SDK session adapter | ❌ | None |
+| Codex App Server session adapter | ❌ | None |
+| Stream messages and tool activity to the card | ⚠️ | Built-in builder output streams through Ollama and OpenAI-compatible `stream()` (Sprints 9–10). Skill tool steps appear as traces. |
+| Follow-up instructions, interrupt, resume | ❌ 🎭 | The coordinator and agents have no abort or interrupt path. In [`AgentSession.tsx`](../src/components/sessions/AgentSession.tsx), pause, resume, and takeover only set local React state, and inject calls `triggerIntervention`, which returns canned lines from `runtimeMockData.ts`. |
+| Native session ID and run history persisted | ⚠️ | Session records persist ([`sessionStore.ts`](../src/runtime/sessionStore.ts)). There's no native session ID because there are no external runners. |
+| Process host for long-lived runners | ❌ | Tauri exposes one-shot `run_workspace_command` only |
+| Built-in agents routed per role, Ollama as local default | ✅ | [`inferenceRuntime.ts`](../src/runtime/inference/inferenceRuntime.ts), `modelRouting.ts`, [`providerRegistry.ts`](../src/runtime/providers/providerRegistry.ts) |
 
----
+**Next (not scored):** ACP evaluation, session import, checkpoint and reassign.
 
-### Pillar 4: Worktree Runtime
+### 4. Governance and the Supervisor Inbox
 
-| | |
-|---|---|
-| **Status** | ⚠️ Partial (desktop: real create) |
-| **Existing assets** | Rust `create_worktree`, `get_git_diff`, `run_workspace_command` in [`src-tauri/src/commands.rs`](../src-tauri/src/commands.rs); [`tauriBridge.ts`](../src/runtime/desktop/tauriBridge.ts); `cmdCreateWorktree` in [`runtimeEngine.ts`](../src/runtime/runtimeEngine.ts); [`RawDiffPanel.tsx`](../src/components/review/RawDiffPanel.tsx) |
-| **Gap** | No worktree delete/cleanup; no merge flow; browser mode fully simulated; task ↔ worktree binding not graph-driven |
-| **Priority** | Medium — create path works; lifecycle needed for Year 1 |
+| First-release requirement | Status | Evidence / gap |
+|---|---|---|
+| Governance modes as project defaults | ✅ | [`governancePolicy.ts`](../src/runtime/governance/governancePolicy.ts). The mode can be set at creation and changed later (Sprints 8–9). |
+| Permission preview before dispatch | ⚠️ 🎭 | [`governancePermissions.ts`](../src/runtime/governancePermissions.ts) feeds `PermissionsPanel.tsx` only. It's a display that isn't checked by any execution path. |
+| Layered policy (project baseline, stricter per task) | ❌ | Only the project-wide mode exists |
+| Block dispatch when a runner can't enforce a restriction | ❌ | There's no capability model to check against (area 3) |
+| Supervisor inbox | ❌ | Approvals happen in `ReviewPanel` and escalations in `PermissionEscalationModal`, separately |
+| Real permission requests | ⚠️ 🎭 | Approving an escalation re-runs the pending command (Sprint 9), but escalations are raised by `SIMULATE_ESCALATION` in [`runtimeEngine.ts`](../src/runtime/runtimeEngine.ts), not by a running agent |
+| Decisions logged and rechecked at execution time | ⚠️ | Decisions emit events. There's no recheck against the current target. |
+| Baseline command safety | ✅ | Rust `ALLOWED_PREFIXES` and the worktree path restriction in [`commands.rs`](../src-tauri/src/commands.rs) |
 
----
+**Next (not scored):** scoped, time-limited grants.
 
-### Pillar 5: Execution Timeline
+### 5. Shared Context and Handoffs
 
-| | |
-|---|---|
-| **Status** | ⚠️ Partial |
-| **Existing assets** | [`Timeline.tsx`](../src/components/sessions/Timeline.tsx); [`OrchestratorTimeline.tsx`](../src/components/orchestration/OrchestratorTimeline.tsx); `TraceEvent` types; `pushEvent()` in orchestrator |
-| **Gap** | Timeline hydrated from store + dual-write (Sprint 2); simulation still generates events; no cross-session correlation |
-| **Priority** | High — depends on persistence layer |
+| First-release requirement | Status | Evidence / gap |
+|---|---|---|
+| Context packet saved per run | ❌ | Prompts are put together in agent files from recall and skills but not saved. Only token counts are stored ([`persistExecution.ts`](../src/runtime/execution/persistExecution.ts)). |
+| Repo rules (`AGENTS.md`, `CLAUDE.md`) in context | ❌ | Not loaded into agent prompts |
+| Recalled memory and bound skills in context | ✅ | [`recallContext.ts`](../src/runtime/memory/recallContext.ts), [`applySkillsForNode.ts`](../src/runtime/skills/applySkillsForNode.ts) (Sprints 11–12) |
+| Handoff of commit or diff, test results, and open questions | ⚠️ | The reviewer loads the upstream diff summary, test summary, and builder summary (`loadUpstreamReviewContext` in [`reviewerAgent.ts`](../src/runtime/agents/reviewerAgent.ts)). There's no commit reference or open-questions field, and no handoff into builders or testers beyond worktree resolution ([`graphWorktree.ts`](../src/runtime/graphWorktree.ts)). |
+| History kept through interrupt, retry, and provider switch | ⚠️ | Retries spawn fix cards with history. There's no interrupt (area 3) and no switching of provider mid-card. |
+| Restart recovery for cards, sessions, worktrees, and approvals | ⚠️ | The graph, events, and sessions persist. Neither the engine nor the coordinator reconciles a node that was running when the app closed. Worktrees aren't reconciled on boot. This needs an explicit test. |
 
----
+**Later (not scored):** decision log, digests, retrospectives, Memora.
 
-### Pillar 6: Replay Engine
+### 6. Workspaces
 
-| | |
-|---|---|
-| **Status** | ⚠️ Partial (Sprint 10 — step-through replay shipped) |
-| **Existing assets** | [`buildReplayTimeline.ts`](../src/runtime/replay/buildReplayTimeline.ts), [`replayController.ts`](../src/runtime/replay/replayController.ts), [`provenanceChain.ts`](../src/runtime/replay/provenanceChain.ts), [`ReplayPanel.tsx`](../src/components/replay/ReplayPanel.tsx); wired Replay entry points |
-| **Gap** | Branch-point exploration; graph status time-travel; Memora integration |
-| **Priority** | Year 2 tail |
+| First-release requirement | Status | Evidence / gap |
+|---|---|---|
+| Project bound to a repository | ❌ | The repo path is a single global `localStorage` key ([`executionConfig.ts`](../src/runtime/execution/executionConfig.ts)), not stored on the project |
+| Run bound to a worktree | ✅ | Real `git worktree add` under `.agentos/worktrees/`, with merge and remove (Sprint 8) |
+| Run bound to a recorded base commit | ❌ | No base commit is captured |
+| Per-repo setup, test, and preview commands | ❌ | Tests run a fixed allowlisted command (`npm test`) |
+| Ports allocated per workspace | ❌ | None |
+| Filesystem and network sandbox enforced | ❌ 🎭 | None. The mount sequence sets `sandboxStatus: 'healthy'` on a timer ([`runtimeBridge.ts`](../src/runtime/runtimeBridge.ts)), and Runtime → Connection shows it as a passing check. |
+| Worktree cleanup after merge or abandonment | ✅ | `remove_worktree` on approve, archive on reject |
 
----
+### 7. Review, Verification, and Merge
 
-### Pillar 7: Human Governance
+| First-release requirement | Status | Evidence / gap |
+|---|---|---|
+| Diffs and test results on the card | ✅ | Session diff, `testResults`, [`ReviewPanel.tsx`](../src/components/review/ReviewPanel.tsx), [`DiffViewer.tsx`](../src/components/review/DiffViewer.tsx) |
+| Evidence linked to acceptance criteria | ❌ | Criteria and evidence are stored separately on the node |
+| Line-level review comments | ❌ | The reviewer agent leaves comments per file. Humans have one free-text "request changes" note. |
+| Revision requests return to the builder | ✅ | [`spawnReviewFixTask.ts`](../src/runtime/execution/spawnReviewFixTask.ts) |
+| Approval tied to the exact revision; a changed patch goes back to review | ❌ | Approval records no commit or diff hash. `mergeAfterApproval` merges the branch's current state. |
+| Merge from the board and clean up | ✅ | [`mergeAfterApproval.ts`](../src/runtime/execution/mergeAfterApproval.ts). A merge conflict creates a fix card. |
 
-| | |
-|---|---|
-| **Status** | ⚠️ Partial |
-| **Existing assets** | [`governancePolicy.ts`](../src/runtime/governance/governancePolicy.ts); mode at create + post-create selector in status bar (Sprint 9); coordinator `applyGovernanceMode` |
-| **Gap** | Override history; settings toggles still unwired |
-| **Priority** | High — Year 1 merge approval |
+**Next and Later (not scored):** merge queue, verification artifacts, coverage and security checks.
 
----
+### 8. Live Agent Collaboration
 
-### Pillar 8: Approval Gates
+Not required for the first release. Nothing exists yet. The two-session relay is planned under Next in the roadmap.
 
-| | |
-|---|---|
-| **Status** | ⚠️ Partial |
-| **Existing assets** | Approve → `merge_worktree` + `remove_worktree` (Sprint 8); conflict → fix task spawn (Sprint 9); escalation re-run on approve; [`ReviewPanel.tsx`](../src/components/review/ReviewPanel.tsx) merge-conflict banner |
-| **Gap** | Dependency-install / file-delete gates; deploy gates |
-| **Priority** | High — Year 1 criterion #6 |
+### 9. Observability, Replay, and Cost
 
----
+| First-release requirement | Status | Evidence / gap |
+|---|---|---|
+| Append-only event log | ✅ | `store_append_event`, timeline hydrated on boot (Sprints 1–2) |
+| Timeline per card and per project | ✅ | [`eventProjection.ts`](../src/runtime/eventProjection.ts), session and activity views |
+| Token and cost per session, card, and epic | ✅ | [`recordTokenUsage.ts`](../src/runtime/cost/recordTokenUsage.ts), [`costRollup.ts`](../src/runtime/cost/costRollup.ts) (Sprint 9) |
+| Same coverage for external runners | ❌ | Depends on Sprints 14, 16, and 17 |
 
-### Pillar 9: Multi-Model Runtime
+**Beyond the first release (already shipped):** step-through replay and provenance ([`src/runtime/replay/`](../src/runtime/replay/), Sprint 10).
+**Later (not scored):** replay of external sessions, branch exploration, budgets.
 
-| | |
-|---|---|
-| **Status** | ⚠️ Partial |
-| **Existing assets** | [`providerRegistry.ts`](../src/runtime/providers/providerRegistry.ts); [`ollamaBridge.ts`](../src/runtime/providers/ollamaBridge.ts); [`ProvidersView.tsx`](../src/components/providers/ProvidersView.tsx) |
-| **Gap** | No inference/streaming; no role → model routing; provider capacity bars simulated |
-| **Priority** | Critical — blocks real agent execution |
+### Skills
 
----
-
-### Pillar 10: Skills Framework
-
-| | |
-|---|---|
-| **Status** | ⚠️ Partial (Sprint 12 — loader + agentic executor shipped) |
-| **Existing assets** | [`src/runtime/skills/`](../src/runtime/skills/); [`SkillsView.tsx`](../src/components/skills/SkillsView.tsx); bundled `skills/*/SKILL.md` |
-| **Gap** | MCP tool integration; planner auto-assigns skillIds; skill authoring UI |
-| **Priority** | Year 2 tail (MCP) |
-
----
-
-### Pillar 11: Persistent Agent Memory
-
-| | |
-|---|---|
-| **Status** | ⚠️ Partial (Sprint 11 — recall + capture shipped) |
-| **Existing assets** | [`captureMemory.ts`](../src/runtime/memory/captureMemory.ts), [`recallContext.ts`](../src/runtime/memory/recallContext.ts), [`MemoryPanel.tsx`](../src/components/memory/MemoryPanel.tsx), `exportMemoryBundle` |
-| **Gap** | Vector embeddings; cross-project memory; Memora network integration |
-| **Priority** | Year 2 tail |
+| Requirement | Status | Evidence / gap |
+|---|---|---|
+| SKILL.md skills bound to built-in agents | ✅ | [`src/runtime/skills/`](../src/runtime/skills/) (Sprint 12) |
+| Skills included in context packets for external runners | ❌ | Depends on Sprints 14 and 20 |
+| MCP tools through skills | — | Later |
 
 ---
 
-### Pillar 12: Testing & Verification
+## Release Exit Criteria
 
-| | |
-|---|---|
-| **Status** | ⚠️ Partial |
-| **Existing assets** | Test UI in session/review; test-writer agent runs allowlisted tests in builder worktree (Sprint 7); `tests_passed`/`tests_failed` timeline events; failure spawns builder fix task |
-| **Gap** | Coverage/security scan gates; AgentOS repo test suite still thin |
-| **Priority** | Medium — coverage gates in Year 1 tail |
+The PRD's [first-release success criteria](PRD.md#first-release-success-criteria), scored today:
 
----
-
-### Pillar 13: Cost Accounting
-
-| | |
-|---|---|
-| **Status** | ⚠️ Partial (Sprint 9 — real metering shipped) |
-| **Existing assets** | `recordTokenUsage()` + `modelPricing.ts`; epic/project rollups in `costRollup.ts`; Dashboard + StatusBar on live totals; `usage_recorded` events |
-| **Gap** | Budget alerts; cost-aware routing; historical trends (Year 2) |
-| **Priority** | Medium — budgets in Year 2 |
+| Criterion | Status | Blocking gaps |
+|---|---|---|
+| 1. Enter a goal and edit the cards before work starts | ❌ | Card editing, auto-run starting before edits (area 1) |
+| 2. Codex builds and Claude Code reviews, in an isolated worktree | ❌ | Runners (area 3) |
+| 3. Resolve a real permission request from the inbox | ❌ | Inbox and real requests (areas 3 and 4) |
+| 4. Close and reopen with cards, worktree, and approvals recovered | ⚠️ | Reconciliation on restart (areas 5 and 6) |
+| 5. Hand off to Claude, then approve and merge the exact reviewed revision | ❌ | Handoff (area 5), revision-bound approval (area 7) |
+| All views are projections | ✅ | Sprint 13 |
+| Runner capabilities shown, not faked | ❌ 🎭 | Simulated sandbox status, simulated escalations, `InjectModal` and `TakeoverPanel` on simulated sessions |
+| `test`, `typecheck`, and `build` pass, and Tauri builds on one platform | ⚠️ | The web build and 26 test files pass. Lint has existing failures. CI doesn't build Tauri. |
 
 ---
 
-### Pillar 14: Local First
+## Simulated or Unenforced Surfaces
 
-| | |
-|---|---|
-| **Status** | ⚠️ Partial (persistence layer shipped — Sprint 1) |
-| **Existing assets** | Tauri desktop app (default via `npm run dev`); Ollama ping; `DesktopBridge` abstraction; **`LocalStore`** via `getLocalStore()` in [`src/runtime/store/`](../src/runtime/store/); SQLite at `app_data_dir/agentos.db` via [`src-tauri/src/db/`](../src-tauri/src/db/); boot init in [`usePersistence.ts`](../src/hooks/usePersistence.ts) |
-| **Gap** | Orchestrator/Kanban not hydrated from store; no offline daemon; browser preview has no persistence |
-| **Priority** | Critical — store unblocks graph engine (next sprint) |
+The PRD requires these to be removed, hidden, or made real before the first release:
 
----
-
-### Pillar 15: Agent Observatory
-
-| | |
-|---|---|
-| **Status** | ⚠️ Mostly exists |
-| **Existing assets** | Full multi-view UI: dashboard, orchestration (7 tabs), sessions, runtime, command palette, onboarding; [`LogsView.tsx`](../src/components/logs/LogsView.tsx) (wraps `RuntimeLogPanel`); storage diagnostics in Runtime → Connection; Tauri boot splash; web fallback banner |
-| **Gap** | Most views show mock data; graph not central navigation; goal entry missing |
-| **Priority** | Ongoing — wire to real data as TaskGraphEngine lands |
+| Surface | What's shown | Reality | Resolution |
+|---|---|---|---|
+| Runtime → Connection "Sandbox environment" | Healthy | Set by a `setTimeout` in the mount sequence | Remove until S18 provides a real check |
+| `PermissionsPanel` | Per-mode permissions | Display only. The Rust allowlist is the only enforcement. | Becomes the S19 permission preview, backed by the policy engine |
+| `PermissionEscalationModal` | Agent permission requests | Raised by `SIMULATE_ESCALATION` | Fold into the S19 inbox, fed by runner permission events |
+| `InjectModal`, `TakeoverPanel`, `SessionControls` | Steer, take over, or pause a session | Pause, resume, and takeover set local React state. Inject returns canned `runtimeMockData` lines. None of them reach a graph run. | Rewire to `RunnerSession` (S14) or hide by capability |
+| `runtimeMockData.ts` | — | Mock data still in the runtime layer | Audit and remove in S14 |
 
 ---
 
-## Known Issues (Doc/Code Drift)
+## Known Issues (Doc and Code Drift)
 
 | Issue | Location | Fix |
-|-------|----------|-----|
-| README claims "no real git worktrees" | [`README.md`](../README.md) Known Limitations | Update — v2.1 implements real worktree creation on desktop |
-| README claims v2.0 alpha status | [`README.md`](../README.md) | Update to v2.1; reflect real worktrees/commands |
-| Version inconsistency | `package.json`, CHANGELOG, Landing, Sidebar | Reconciled to 2.1.0 |
-| Missing `LogsView` component | [`AppShell.tsx`](../src/components/layout/AppShell.tsx) | **Fixed (Sprint 1)** — [`LogsView.tsx`](../src/components/logs/LogsView.tsx) wraps `RuntimeLogPanel` |
-| No persistent storage | README, PRD Pillar 14 | **Partially fixed (Sprint 1)** — SQLite store exists in desktop mode; UI not yet hydrated from store |
-| `npm run dev` was browser-only | `package.json` | **Fixed (Sprint 1)** — `npm run dev` launches Tauri; `npm run dev:web` for browser preview |
-| Landing claims worktrees are future | [`Landing.tsx`](../src/pages/Landing.tsx) architecture note | Update to reflect v2.1 desktop capabilities |
-| Roadmap UI uses version-centric phases | [`RoadmapView.tsx`](../src/components/roadmap/RoadmapView.tsx) | Replace with pillar-based phases per [ROADMAP.md](ROADMAP.md) |
-| Product positioning | README, Landing | Reframe from "coding agents" to "autonomous SDLC OS" per PRD |
+|---|---|---|
+| README called the PRD "future state" and described the Observatory | [`README.md`](../README.md) | **Fixed 2026-12-02** |
+| AGENTS.md and ARCHITECTURE.md described the Agent Observatory and the old priorities | [`AGENTS.md`](../AGENTS.md), [`ARCHITECTURE.md`](../ARCHITECTURE.md) | **Fixed 2026-12-02.** Both rewritten from the current code, and CONTRIBUTING.md mock-data guidance replaced. |
+| ADR-003 cited the old PRD pivot diagram | [`ADRs.md`](ADRs.md) | **Fixed 2026-12-02.** ADR-001 to ADR-003 updated, and ADR-004 to ADR-007 added. Not yet synced back to the AKK-OS vault. |
+| Landing page positioning | [`Landing.tsx`](../src/pages/Landing.tsx) | Reframe as the desktop harness |
+| Sprint 13 is uncommitted | Working tree | Commit, then verify the Tauri build |
+| Repo-wide lint failures | — | Fix or baseline (S22) |
+| CI doesn't build Tauri | [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) | S22 |
 
 ---
 
-## What Is Already Production-Quality
+## Foundations to Keep
 
-These foundations should be preserved, not rewritten:
+These are solid, and first-release work should build on them rather than replace them:
 
-- **Type system** — [`src/types/index.ts`](../src/types/index.ts) (~700 lines, comprehensive)
-- **Dual-runtime separation** — `RuntimeEngine` (mechanics) vs `OrchestratorRuntime` (coordination)
-- **Observer pattern** — context subscriptions, no Redux
-- **Desktop bridge seam** — `getDesktopBridge()` with Tauri/Web implementations
-- **Local store seam** — `getLocalStore()` with Tauri SQLite + in-memory fallback (Sprint 1)
-- **Rust safety layer** — allowlisted commands, input validation, worktree path restrictions
-- **Observatory UI shell** — orchestration tabs, session detail, diff viewer, escalation modal
-
-Real execution layers slot in behind existing interfaces. Persistence is in place; the gap is **wiring the graph engine and UI projections** to the store, then **replacing simulation with real agents**.
+- **Graph and store:** `TaskGraphEngine` over `LocalStore` (SQLite and in-memory), and the append-only event log
+- **Projections:** board, sessions, timeline, agents, workspaces, and providers all derived from the graph and the store
+- **Built-in agent loop:** planner, builder, tester, and reviewer, with failure → fix-card spawning, merge on approve, and conflict handling
+- **Cost, replay, memory, skills:** Sprints 9–12
+- **Desktop bridge seam:** `getDesktopBridge()` with Tauri and web implementations. The S14 process host plugs in here.
+- **Rust safety layer:** command allowlist, input validation, worktree path restriction
+- **Runtime singletons with observer subscriptions:** no external state library
 
 ---
 
-## Recommended Build Order
+## Build Order
 
-See [ROADMAP.md](ROADMAP.md) for the full phased plan. Critical path:
-
-1. ~~**Persistence** (Pillar 14) — SQLite via Tauri~~ **Done (Sprint 1)**
-2. ~~**Task Graph Engine** (Pillar 2) — canonical store + executor~~ **Done (Sprint 2)**
-3. ~~**Goal entry** (Pillar 1) — natural language → create project + plan~~ **Done (Sprint 3)**
-4. ~~**Observatory wiring** (Pillar 15) — Dashboard, Sessions, orchestrator on graph~~ **Done (Sprint 3b–4)**
-5. **Multi-Model Runtime** (Pillar 9) — streaming inference ← **partial (Sprint 5)**
-6. **Agent Organization** (Pillar 3) — builder/test-writer/reviewer loop ← **partial (Sprint 6–7)**
-7. ~~**Governance + Gates** (Pillars 7, 8) — merge approval~~ **Partial (Sprint 8)**
-
-Year 2: Replay (6), Memory (11), Skills executor (10).
+See [ROADMAP.md](ROADMAP.md#first-release-sprints-1422) for the sprint plan and critical path. In short: **S14 runner interface** → **S16 and S17 adapters**, with **S15 editable plans** running alongside → **S18 workspaces** → **S19 governance and inbox** → **S20 handoffs and recovery** → **S21 revision-bound review** → **S22 hardening**.
