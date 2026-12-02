@@ -36,3 +36,7 @@ src-tauri/.tauri/
 *.njsproj
 *.sln
 *.sw?
+
+# Local editor rules and scratch work
+.cursor/
+work/
