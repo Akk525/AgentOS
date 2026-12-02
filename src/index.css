@@ -1,24 +1,86 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+@import '@fontsource-variable/geist/wght.css';
+@import '@fontsource-variable/geist-mono/wght.css';
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * AgentOS · Observatory design tokens
+ *
+ * A control room at night: graphite instrument surfaces separated by
+ * whisper-quiet tonal steps, one live "signal" colour for agent activity and
+ * selection, and amber reserved for anything that needs a human.
+ *
+ * Colours are stored as RGB channels so Tailwind opacity modifiers work.
+ */
+:root {
+  /* Surfaces — each step ≈ +2–3% lightness */
+  --shell: 8 9 10;        /* window chrome, sidebar */
+  --panel: 14 15 17;      /* main work surface */
+  --card: 21 22 25;       /* cards, inputs on panel */
+  --raise: 28 29 33;      /* hover, selected rows */
+  --float: 33 34 39;      /* popovers, menus, dialogs */
+
+  /* Ink — four tiers */
+  --ink-1: 236 237 240;   /* primary */
+  --ink-2: 163 166 175;   /* secondary */
+  --ink-3: 124 128 138;   /* tertiary / meta */
+  --ink-4: 90 94 104;     /* faint / disabled */
+
+  /* Signal — live agents, focus, selection (the only accent) */
+  --signal: 142 151 255;
+  --signal-hi: 192 198 255;
+  --signal-lo: 46 50 96;
+
+  /* Status */
+  --nominal: 77 196 140;
+  --nominal-hi: 150 226 189;
+  --nominal-lo: 22 58 42;
+  --attention: 240 180 84;
+  --attention-hi: 248 214 152;
+  --attention-lo: 72 52 22;
+  --fault: 239 108 96;
+  --fault-hi: 248 172 162;
+  --fault-lo: 74 30 27;
+
+  /* Rules (borders) */
+  --rule-1: rgb(255 255 255 / 0.055);
+  --rule-2: rgb(255 255 255 / 0.085);
+  --rule-3: rgb(255 255 255 / 0.13);
+
+  /* Elevation — overlays only; the app is otherwise borders + tone */
+  --lift-overlay: 0 0 0 1px rgb(255 255 255 / 0.06), 0 16px 48px -8px rgb(0 0 0 / 0.6), 0 4px 12px rgb(0 0 0 / 0.35);
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+
+  /* Radius scale */
+  --r-xs: 4px;
+  --r-sm: 6px;
+  --r-md: 8px;
+  --r-lg: 12px;
+
+  font-family: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+  font-feature-settings: 'ss01' on, 'cv11' on;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  color-scheme: dark;
+}
+
 * {
   box-sizing: border-box;
 }
 
-:root {
-  font-family: 'Inter', system-ui, sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
-
 body {
   margin: 0;
-  background: #06060a;
-  color: #e2e8f0;
+  background: rgb(var(--shell));
+  color: rgb(var(--ink-1));
   overflow: hidden;
+  font-size: 13px;
+  line-height: 1.45;
 }
 
 #root {
@@ -27,36 +89,28 @@ body {
   overflow: hidden;
 }
 
-/* ─── Glass system ─── */
+code, kbd, pre, samp, .font-mono {
+  font-feature-settings: 'zero' on;
+}
+
+h1, h2, h3 { text-wrap: balance; }
+p { text-wrap: pretty; }
+
+/* ─── Surfaces (legacy class names kept, glass retired) ─── */
 .glass {
-  background: rgba(255, 255, 255, 0.035);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  box-shadow:
-    0 4px 24px rgba(0, 0, 0, 0.3),
-    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  background: rgb(var(--card));
+  border: 1px solid var(--rule-1);
 }
 
 .glass-strong {
-  background: rgba(255, 255, 255, 0.055);
-  backdrop-filter: blur(28px);
-  -webkit-backdrop-filter: blur(28px);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  box-shadow:
-    0 8px 40px rgba(0, 0, 0, 0.45),
-    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  background: rgb(var(--float));
+  border: 1px solid var(--rule-2);
+  box-shadow: var(--lift-overlay);
 }
 
-/* ─── Background texture ─── */
-.grid-overlay {
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.018) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.018) 1px, transparent 1px);
-  background-size: 44px 44px;
-}
+.grid-overlay { background-image: none; }
 
-/* ─── Running border — cyan sweep for active tasks ─── */
+/* ─── Live agent trace — a single slow sweep around running cards ─── */
 @property --angle {
   syntax: '<angle>';
   initial-value: 0deg;
@@ -67,9 +121,7 @@ body {
   to { --angle: 360deg; }
 }
 
-.running-border {
-  position: relative;
-}
+.running-border { position: relative; }
 
 .running-border::after {
   content: '';
@@ -80,56 +132,60 @@ body {
   background: conic-gradient(
     from var(--angle),
     transparent 0deg,
-    transparent 260deg,
-    rgba(34, 211, 238, 0.5) 300deg,
-    rgba(34, 211, 238, 0.15) 340deg,
+    transparent 250deg,
+    rgb(var(--signal) / 0.55) 320deg,
     transparent 360deg
   );
-  -webkit-mask:
-    linear-gradient(#fff 0 0) content-box,
-    linear-gradient(#fff 0 0);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
-  animation: runningBorder 3s linear infinite;
+  animation: runningBorder 4s linear infinite;
   pointer-events: none;
 }
 
+/* ─── Heartbeat — the "agent is alive" indicator ─── */
+@keyframes heartbeat {
+  0% { transform: scale(1); opacity: 0.55; }
+  70%, 100% { transform: scale(2.6); opacity: 0; }
+}
+
+.heartbeat { position: relative; }
+.heartbeat::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: currentColor;
+  animation: heartbeat 1.8s var(--ease-out) infinite;
+}
+
 /* ─── Scrollbar ─── */
-.scrollbar-thin::-webkit-scrollbar {
-  width: 3px;
-  height: 3px;
-}
-.scrollbar-thin::-webkit-scrollbar-track {
-  background: transparent;
-}
+.scrollbar-thin { scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 0.1) transparent; }
+.scrollbar-thin::-webkit-scrollbar { width: 8px; height: 8px; }
+.scrollbar-thin::-webkit-scrollbar-track { background: transparent; }
 .scrollbar-thin::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.08);
-  border-radius: 2px;
+  background: rgb(255 255 255 / 0.08);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+  border-radius: 8px;
 }
-.scrollbar-thin::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.16);
-}
+.scrollbar-thin::-webkit-scrollbar-thumb:hover { background-color: rgb(255 255 255 / 0.16); }
+.scrollbar-none { scrollbar-width: none; }
+.scrollbar-none::-webkit-scrollbar { display: none; }
 
-/* ─── Ambient glow utilities ─── */
-.glow-cyan {
-  box-shadow: 0 0 20px rgba(34, 211, 238, 0.12);
-}
+/* ─── Glow utilities retired: colour communicates, it doesn't decorate ─── */
+.glow-cyan, .glow-crimson, .glow-emerald { box-shadow: none; }
 
-.glow-crimson {
-  box-shadow: 0 0 20px rgba(244, 63, 94, 0.15);
-}
-
-.glow-emerald {
-  box-shadow: 0 0 20px rgba(52, 211, 153, 0.12);
-}
-
-/* ─── Selection ─── */
 ::selection {
-  background: rgba(34, 211, 238, 0.2);
-  color: #e2e8f0;
+  background: rgb(var(--signal) / 0.28);
+  color: rgb(var(--ink-1));
 }
 
 @layer utilities {
   .text-balance { text-wrap: balance; }
   .tabular-nums { font-variant-numeric: tabular-nums; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .heartbeat::after, .running-border::after { animation: none; }
 }

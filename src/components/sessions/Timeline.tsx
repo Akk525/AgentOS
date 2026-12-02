@@ -100,18 +100,18 @@ export function Timeline({ events, isLive = true }: TimelineProps) {
 
                 {/* Inline meta */}
                 <div className="flex items-center gap-2 mt-0.5">
-                  <span className="text-[9px] font-mono text-slate-700">{formatTime(event.timestamp)}</span>
+                  <span className="text-[11px] text-slate-700">{formatTime(event.timestamp)}</span>
                   {event.durationMs !== undefined && (
-                    <span className="text-[9px] font-mono text-slate-700">{event.durationMs < 1000 ? `${event.durationMs}ms` : `${(event.durationMs / 1000).toFixed(1)}s`}</span>
+                    <span className="text-[11px] text-slate-700">{event.durationMs < 1000 ? `${event.durationMs}ms` : `${(event.durationMs / 1000).toFixed(1)}s`}</span>
                   )}
                   {event.actor === 'human' && (
-                    <span className="text-[9px] font-mono text-amber-600/80 bg-amber-500/10 px-1 rounded">you</span>
+                    <span className="text-[11px] text-amber-600/80 bg-amber-500/10 px-1 rounded">you</span>
                   )}
                   {event.actor === 'system' && (
-                    <span className="text-[9px] font-mono text-slate-600 bg-slate-500/10 px-1 rounded">sys</span>
+                    <span className="text-[11px] text-slate-600 bg-slate-500/10 px-1 rounded">sys</span>
                   )}
                   {event.success === false && (
-                    <span className="text-[9px] font-mono text-crimson-500 bg-crimson-500/10 px-1 rounded">failed</span>
+                    <span className="text-[11px] text-crimson-500 bg-crimson-500/10 px-1 rounded">failed</span>
                   )}
                 </div>
               </div>
@@ -129,18 +129,18 @@ export function Timeline({ events, isLive = true }: TimelineProps) {
                 >
                   <div className="ml-[30px] mb-2 p-2.5 rounded-lg bg-white/[0.03] border border-white/[0.05] space-y-2">
                     {event.detail && (
-                      <p className="text-[10px] text-slate-500 leading-relaxed">{event.detail}</p>
+                      <p className="text-[11px] text-slate-500 leading-relaxed">{event.detail}</p>
                     )}
                     {(event.tokenCount || event.retryCount) && (
                       <div className="flex items-center gap-3">
                         {event.tokenCount && (
-                          <div className="flex items-center gap-1 text-[9px] font-mono text-slate-600">
+                          <div className="flex items-center gap-1 text-[11px] text-slate-600">
                             <Coins size={9} className="text-amber-600" />
                             <span>{event.tokenCount.toLocaleString()} tokens</span>
                           </div>
                         )}
                         {event.retryCount !== undefined && event.retryCount > 0 && (
-                          <div className="flex items-center gap-1 text-[9px] font-mono text-amber-600">
+                          <div className="flex items-center gap-1 text-[11px] text-amber-600">
                             <RefreshCw size={9} />
                             <span>{event.retryCount} retry</span>
                           </div>
@@ -175,7 +175,7 @@ export function Timeline({ events, isLive = true }: TimelineProps) {
               ))}
             </div>
           </div>
-          <span className="text-[10px] text-slate-700 font-mono">running...</span>
+          <span className="text-[11px] text-slate-700">running...</span>
         </motion.div>
       )}
     </div>

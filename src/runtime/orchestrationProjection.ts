@@ -1,4 +1,4 @@
-import type { ActiveSession, OrchestratedSessionStatus, ReviewSession, SessionDependency } from '../types'
+import type { ActiveSession, OrchestratedSessionStatus, ReviewSession, RuntimeBlocker, SessionDependency } from '../types'
 import type { GraphEdge, GraphNode, Project } from '../types/graph'
 
 const DEFAULT_WORKSPACE = 'local'
@@ -154,6 +154,30 @@ export function graphToReviewSessions(nodes: GraphNode[]): ReviewSession[] {
         status: 'running' as const,
         comments: [],
         assignedAt: (meta.startedAt as string) ?? node.createdAt,
+      }
+    })
+}
+
+export function nodeIdFromSessionId(sessionId: string, nodes?: GraphNode[]): string {
+  if (sessionId.startsWith('sess-')) return sessionId.slice(5)
+  const match = nodes?.find(n => n.assignedSessionId === sessionId)
+  return match?.id ?? sessionId
+}
+
+export function graphNodesToBlockers(nodes: GraphNode[]): RuntimeBlocker[] {
+  return nodes
+    .filter(n => n.status === 'blocked')
+    .map(node => {
+      const meta = node.metadata as Record<string, unknown>
+      return {
+        id: `blocker-${node.id}`,
+        sessionId: sessionIdForNode(node),
+        planSubtaskId: node.type === 'task' ? node.id : undefined,
+        type: 'stalled' as const,
+        message: (meta.blockReason as string) ?? `Blocked: ${node.title}`,
+        detectedAt: node.updatedAt,
+        resolved: false,
+        escalatedToHuman: false,
       }
     })
 }

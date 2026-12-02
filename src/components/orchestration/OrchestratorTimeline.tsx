@@ -78,14 +78,14 @@ function TimelineRow({ event, index }: { event: OrchestratorEvent; index: number
       <div className="pb-4 flex-1 min-w-0">
         <div className="flex items-center gap-2 mb-0.5">
           {/* Type badge */}
-          <span className={cn('text-[8px] font-mono flex items-center gap-1', sev.text)}>
+          <span className={cn('text-[11px] flex items-center gap-1', sev.text)}>
             {typeConf.icon}
             <span className="uppercase tracking-wide">{typeConf.label}</span>
           </span>
 
           {/* Agent name */}
           {event.agentName && (
-            <span className={cn('text-[9px] font-mono font-semibold', agentColor)}>
+            <span className={cn('text-[11px] font-semibold', agentColor)}>
               {event.agentName}
             </span>
           )}
@@ -93,17 +93,17 @@ function TimelineRow({ event, index }: { event: OrchestratorEvent; index: number
           {/* Workspace */}
           {event.workspaceName && (
             <>
-              <span className="text-slate-800 text-[8px]">in</span>
-              <span className="text-[9px] font-mono text-slate-600">{event.workspaceName}</span>
+              <span className="text-slate-800 text-[11px]">in</span>
+              <span className="text-[11px] text-slate-600">{event.workspaceName}</span>
             </>
           )}
 
-          <span className={cn('ml-auto text-[8px] font-mono flex-shrink-0', sev.dim)}>
+          <span className={cn('ml-auto text-[11px] flex-shrink-0', sev.dim)}>
             {formatRelativeTime(event.timestamp)}
           </span>
         </div>
 
-        <p className="text-[10px] font-mono text-slate-500 leading-relaxed">{event.message}</p>
+        <p className="text-[11px] text-slate-500 leading-relaxed">{event.message}</p>
       </div>
     </motion.div>
   )
@@ -118,17 +118,17 @@ export function OrchestratorTimeline() {
   return (
     <div className="flex flex-col h-full overflow-hidden">
       <div className="px-5 py-3 border-b border-white/[0.04] flex-shrink-0 flex items-center justify-between">
-        <div className="text-[9px] font-mono text-slate-700 uppercase tracking-widest">
+        <div className="text-[11px] text-slate-500 font-medium">
           Orchestration feed
         </div>
-        <div className="text-[9px] font-mono text-slate-700">
+        <div className="text-[11px] text-slate-700">
           {sorted.length} events
         </div>
       </div>
 
       <div className="flex-1 overflow-y-auto scrollbar-thin px-5 pt-4">
         {sorted.length === 0 ? (
-          <div className="flex items-center justify-center h-32 text-[11px] font-mono text-slate-700">
+          <div className="flex items-center justify-center h-32 text-[11px] text-slate-700">
             No events yet
           </div>
         ) : (

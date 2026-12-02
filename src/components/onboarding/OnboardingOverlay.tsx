@@ -72,7 +72,7 @@ function BootSequence({ onDone }: { onDone: () => void }) {
   }, [onDone])
 
   return (
-    <div className="font-mono text-[11px] space-y-1 text-left max-w-md w-full">
+    <div className="text-[11px] space-y-1 text-left max-w-md w-full">
       {BOOT_LINES.map((line, i) => (
         <AnimatePresence key={i}>
           {visibleLines.includes(i) && (
@@ -117,7 +117,7 @@ export function OnboardingOverlay({ onComplete }: OnboardingOverlayProps) {
       {/* Skip */}
       <button
         onClick={onComplete}
-        className="absolute top-6 right-6 flex items-center gap-1.5 text-[11px] font-mono text-slate-600 hover:text-slate-400 transition-colors"
+        className="absolute top-6 right-6 flex items-center gap-1.5 text-[11px] text-slate-600 hover:text-slate-400 transition-colors"
       >
         <X size={12} />
         Skip
@@ -136,11 +136,11 @@ export function OnboardingOverlay({ onComplete }: OnboardingOverlayProps) {
             className="flex flex-col items-center text-center max-w-lg px-8"
           >
             {/* Logo */}
-            <div className="w-16 h-16 rounded-2xl bg-crimson-600 flex items-center justify-center shadow-[0_0_48px_rgba(244,63,94,0.35)] mb-6">
+            <div className="w-16 h-16 rounded-2xl bg-ink text-shell flex items-center justify-center mb-6">
               <Circle size={28} className="text-white fill-white" />
             </div>
 
-            <div className="text-[10px] font-mono text-slate-600 uppercase tracking-widest mb-3">
+            <div className="text-[11px] text-slate-600 font-medium mb-3">
               AgentOS v1.1 — alpha
             </div>
 
@@ -156,13 +156,13 @@ export function OnboardingOverlay({ onComplete }: OnboardingOverlayProps) {
             <div className="flex items-center gap-3">
               <button
                 onClick={onComplete}
-                className="text-[11px] font-mono text-slate-600 hover:text-slate-400 transition-colors px-4 py-2"
+                className="text-[11px] text-slate-600 hover:text-slate-400 transition-colors px-4 py-2"
               >
                 Skip intro
               </button>
               <button
                 onClick={() => setStep('boot')}
-                className="flex items-center gap-2 text-[12px] font-mono px-5 py-2.5 rounded-xl bg-crimson-600 text-white hover:bg-crimson-500 transition-colors shadow-[0_0_20px_rgba(244,63,94,0.3)]"
+                className="flex items-center gap-2 text-[12px] px-5 py-2.5 rounded-lg bg-ink text-shell hover:bg-white font-medium transition-colors"
               >
                 Boot runtime
                 <ChevronRight size={13} />
@@ -170,7 +170,7 @@ export function OnboardingOverlay({ onComplete }: OnboardingOverlayProps) {
             </div>
 
             {/* Tagline */}
-            <div className="mt-12 flex items-center gap-6 text-[9px] font-mono text-slate-800">
+            <div className="mt-12 flex items-center gap-6 text-[11px] text-slate-800">
               <span>event-driven</span>
               <span>·</span>
               <span>local-first</span>
@@ -192,7 +192,7 @@ export function OnboardingOverlay({ onComplete }: OnboardingOverlayProps) {
             transition={{ duration: 0.25 }}
             className="flex flex-col items-start max-w-md w-full px-8"
           >
-            <div className="text-[9px] font-mono text-slate-700 uppercase tracking-widest mb-5">
+            <div className="text-[11px] text-slate-500 font-medium mb-5">
               Runtime boot sequence
             </div>
             <BootSequence onDone={() => setStep('features')} />
@@ -209,13 +209,13 @@ export function OnboardingOverlay({ onComplete }: OnboardingOverlayProps) {
             transition={{ duration: 0.3 }}
             className="flex flex-col items-center max-w-2xl w-full px-8"
           >
-            <div className="text-[9px] font-mono text-emerald-600 uppercase tracking-widest mb-2">
+            <div className="text-[11px] text-emerald-600 font-medium mb-2">
               Runtime ready
             </div>
             <h2 className="text-xl font-semibold text-white mb-2 text-center">
               What you can do
             </h2>
-            <p className="text-[12px] text-slate-600 font-mono mb-8 text-center">
+            <p className="text-[12px] text-slate-600 mb-8 text-center">
               Explore an active orchestration — 6 sessions, 1 plan, live review chain.
             </p>
 
@@ -230,14 +230,14 @@ export function OnboardingOverlay({ onComplete }: OnboardingOverlayProps) {
                 >
                   <div className={cn('mb-2', card.color)}>{card.icon}</div>
                   <div className="text-[12px] font-semibold text-slate-200 mb-1">{card.title}</div>
-                  <p className="text-[10px] font-mono text-slate-600 leading-relaxed">{card.desc}</p>
+                  <p className="text-[11px] text-slate-600 leading-relaxed">{card.desc}</p>
                 </motion.div>
               ))}
             </div>
 
             <button
               onClick={onComplete}
-              className="flex items-center gap-2 text-[12px] font-mono px-6 py-3 rounded-xl bg-violet-500/15 border border-violet-500/25 text-violet-300 hover:bg-violet-500/20 transition-colors"
+              className="flex items-center gap-2 text-[12px] px-6 py-3 rounded-xl bg-violet-500/15 border border-violet-500/25 text-violet-300 hover:bg-violet-500/20 transition-colors"
             >
               Enter runtime
               <ChevronRight size={13} />

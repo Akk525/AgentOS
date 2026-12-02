@@ -7,8 +7,9 @@ import {
 } from 'lucide-react'
 import { cn } from '../../lib/utils'
 import { useRuntime } from '../../context/RuntimeContext'
-import { mockWorkspaces } from '../../data/mockWorkspaces'
-import { mockAgents } from '../../data/mockAgents'
+import { useGraphWorkspaces } from '../../hooks/useGraphWorkspaces'
+import { useGraphAgents } from '../../hooks/useGraphAgents'
+import { useTaskGraph } from '../../context/TaskGraphContext'
 import { useSkills } from '../../hooks/useSkills'
 import type { Workspace, Agent, SessionLaunchConfig, LaunchStepStatus } from '../../types'
 
@@ -47,7 +48,7 @@ const LAUNCH_SEQUENCE: LaunchStep[] = [
   { id: 'session',   label: 'Initializing session',  getDetail: () => 'Autonomous mode',  delay: 2900, duration: 350  },
 ]
 
-const BRANCH_SUGGESTIONS = [
+const BRANCH_FALLBACKS = [
   'fix/auth-race',
   'feature/dashboard-v2',
   'refactor/payment-module',
@@ -76,7 +77,7 @@ function StepNav({ current, steps }: { current: WizardStep; steps: typeof WIZARD
         return (
           <div key={step.id} className="flex items-center gap-2 px-2 py-1.5 rounded-lg">
             <div className={cn(
-              'w-4 h-4 rounded-full flex items-center justify-center flex-shrink-0 text-[8px] font-mono transition-all',
+              'w-4 h-4 rounded-full flex items-center justify-center flex-shrink-0 text-[11px] transition-all',
               done   ? 'bg-emerald-500/20 border border-emerald-500/40'
               : active ? 'bg-cyan-500/20 border border-cyan-500/40'
               : 'bg-white/[0.03] border border-white/[0.07]',
@@ -87,7 +88,7 @@ function StepNav({ current, steps }: { current: WizardStep; steps: typeof WIZARD
               }
             </div>
             <span className={cn(
-              'text-[11px] font-mono transition-colors',
+              'text-[11px] transition-colors',
               done   ? 'text-slate-600'
               : active ? 'text-slate-200'
               : 'text-slate-700',
@@ -99,14 +100,18 @@ function StepNav({ current, steps }: { current: WizardStep; steps: typeof WIZARD
   )
 }
 
-function WorkspaceStep({ selected, onSelect }: {
+function WorkspaceStep({ workspaces, selected, onSelect }: {
+  workspaces: Workspace[]
   selected: Workspace | null
   onSelect: (ws: Workspace) => void
 }) {
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-[11px] font-mono text-slate-600 mb-1">Select the repository for this session.</p>
-      {mockWorkspaces.map(ws => (
+      <p className="text-[11px] text-slate-600 mb-1">Select the repository for this session.</p>
+      {workspaces.length === 0 && (
+        <p className="text-[11px] text-slate-700 py-4 text-center">No workspaces — create a project first.</p>
+      )}
+      {workspaces.map(ws => (
         <button
           key={ws.id}
           onClick={() => onSelect(ws)}
@@ -120,11 +125,11 @@ function WorkspaceStep({ selected, onSelect }: {
           <FolderGit2 size={13} className={selected?.id === ws.id ? 'text-cyan-400' : 'text-slate-600'} />
           <div className="flex-1 min-w-0">
             <div className="text-[12px] font-semibold">{ws.name}</div>
-            <div className="text-[10px] font-mono text-slate-700 truncate">{ws.rootPath}</div>
+            <div className="text-[11px] text-slate-700 truncate">{ws.rootPath}</div>
           </div>
           <div className="flex items-center gap-2 flex-shrink-0">
             <span className={cn(
-              'text-[9px] font-mono px-1.5 py-0.5 rounded',
+              'text-[11px] px-1.5 py-0.5 rounded',
               ws.healthStatus === 'healthy'  ? 'text-emerald-500 bg-emerald-500/10'
               : ws.healthStatus === 'degraded' ? 'text-amber-500 bg-amber-500/10'
               : 'text-crimson-400 bg-crimson-400/10',
@@ -137,14 +142,18 @@ function WorkspaceStep({ selected, onSelect }: {
   )
 }
 
-function AgentStep({ selected, onSelect }: {
+function AgentStep({ agents, selected, onSelect }: {
+  agents: Agent[]
   selected: Agent | null
   onSelect: (agent: Agent) => void
 }) {
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-[11px] font-mono text-slate-600 mb-1">Choose an agent for this session.</p>
-      {mockAgents.slice(0, 4).map(agent => (
+      <p className="text-[11px] text-slate-600 mb-1">Choose an agent for this session.</p>
+      {agents.length === 0 && (
+        <p className="text-[11px] text-slate-700 py-4 text-center">No agents on the task graph.</p>
+      )}
+      {agents.map(agent => (
         <button
           key={agent.id}
           onClick={() => onSelect(agent)}
@@ -155,15 +164,15 @@ function AgentStep({ selected, onSelect }: {
               : 'border-white/[0.05] hover:border-white/[0.10] hover:bg-white/[0.03]',
           )}
         >
-          <div className={cn('flex-shrink-0 mt-0.5 px-1.5 py-0.5 rounded text-[8px] font-mono border', ROLE_COLORS[agent.role] ?? ROLE_COLORS.general)}>
+          <div className={cn('flex-shrink-0 mt-0.5 px-1.5 py-0.5 rounded text-[11px] border', ROLE_COLORS[agent.role] ?? ROLE_COLORS.general)}>
             {agent.role}
           </div>
           <div className="flex-1 min-w-0">
             <div className={cn('text-[12px] font-semibold', selected?.id === agent.id ? 'text-slate-200' : 'text-slate-400')}>
               {agent.name}
             </div>
-            <div className="text-[10px] font-mono text-slate-700 truncate mt-0.5">{agent.description.slice(0, 60)}…</div>
-            <div className="flex items-center gap-3 mt-1 text-[9px] font-mono text-slate-700">
+            <div className="text-[11px] text-slate-700 truncate mt-0.5">{agent.description.slice(0, 60)}…</div>
+            <div className="flex items-center gap-3 mt-1 text-[11px] text-slate-700">
               <span>{agent.tasksCompleted} tasks</span>
               <span>{Math.round(agent.successRate * 100)}% success</span>
               <span>{agent.model.split('-').slice(-2).join('-')}</span>
@@ -176,11 +185,11 @@ function AgentStep({ selected, onSelect }: {
   )
 }
 
-function BranchStep({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+function BranchStep({ value, onChange, suggestions }: { value: string; onChange: (v: string) => void; suggestions: string[] }) {
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <p className="text-[11px] font-mono text-slate-600 mb-3">
+        <p className="text-[11px] text-slate-600 mb-3">
           Name the worktree branch. An isolated environment will be created for this session.
         </p>
         <div className="flex items-center gap-2 px-3 py-2 rounded-xl border border-white/[0.08] bg-white/[0.02] focus-within:border-cyan-500/30 transition-colors">
@@ -189,20 +198,20 @@ function BranchStep({ value, onChange }: { value: string; onChange: (v: string) 
             value={value}
             onChange={e => onChange(e.target.value)}
             placeholder="e.g. fix/auth-race-condition"
-            className="flex-1 bg-transparent text-[12px] font-mono text-slate-200 placeholder:text-slate-700 outline-none"
+            className="flex-1 bg-transparent text-[12px] text-slate-200 placeholder:text-slate-700 outline-none"
             autoFocus
           />
         </div>
       </div>
       <div>
-        <div className="text-[9px] font-mono text-slate-700 uppercase tracking-widest mb-2">Suggestions</div>
+        <div className="text-[11px] text-slate-500 font-medium mb-2">Suggestions</div>
         <div className="flex flex-wrap gap-1.5">
-          {BRANCH_SUGGESTIONS.map(s => (
+          {(suggestions.length > 0 ? suggestions : BRANCH_FALLBACKS).map(s => (
             <button
               key={s}
               onClick={() => onChange(s)}
               className={cn(
-                'px-2 py-1 rounded-lg text-[10px] font-mono border transition-all',
+                'px-2 py-1 rounded-lg text-[11px] border transition-all',
                 value === s
                   ? 'border-cyan-500/30 bg-cyan-500/10 text-cyan-400'
                   : 'border-white/[0.06] text-slate-600 hover:border-white/[0.12] hover:text-slate-400',
@@ -232,14 +241,14 @@ function ConfigStep({ providerId, modelId, skillId, agent, onChange }: {
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <div className="text-[9px] font-mono text-slate-700 uppercase tracking-widest mb-2">Provider</div>
+        <div className="text-[11px] text-slate-500 font-medium mb-2">Provider</div>
         <div className="grid grid-cols-3 gap-2">
           {PROVIDER_OPTIONS.map(p => (
             <button
               key={p.id}
               onClick={() => onChange(p.id, p.models[0], skillId)}
               className={cn(
-                'px-2 py-2 rounded-xl text-[11px] font-mono border text-center transition-all',
+                'px-2 py-2 rounded-xl text-[11px] border text-center transition-all',
                 providerId === p.id
                   ? 'border-cyan-500/30 bg-cyan-500/8 text-cyan-400'
                   : 'border-white/[0.05] text-slate-600 hover:border-white/[0.10] hover:text-slate-400',
@@ -251,14 +260,14 @@ function ConfigStep({ providerId, modelId, skillId, agent, onChange }: {
         </div>
       </div>
       <div>
-        <div className="text-[9px] font-mono text-slate-700 uppercase tracking-widest mb-2">Model</div>
+        <div className="text-[11px] text-slate-500 font-medium mb-2">Model</div>
         <div className="flex flex-col gap-1.5">
           {provider.models.map(m => (
             <button
               key={m}
               onClick={() => onChange(providerId, m, skillId)}
               className={cn(
-                'w-full flex items-center justify-between px-3 py-2 rounded-lg border text-left text-[11px] font-mono transition-all',
+                'w-full flex items-center justify-between px-3 py-2 rounded-lg border text-left text-[11px] transition-all',
                 modelId === m
                   ? 'border-cyan-500/30 bg-cyan-500/8 text-slate-200'
                   : 'border-white/[0.05] text-slate-600 hover:border-white/[0.10]',
@@ -272,12 +281,12 @@ function ConfigStep({ providerId, modelId, skillId, agent, onChange }: {
       </div>
       {agentSkills.length > 0 && (
         <div>
-          <div className="text-[9px] font-mono text-slate-700 uppercase tracking-widest mb-2">Skill (optional)</div>
+          <div className="text-[11px] text-slate-500 font-medium mb-2">Skill (optional)</div>
           <div className="flex flex-col gap-1.5 max-h-32 overflow-y-auto">
             <button
               onClick={() => onChange(providerId, modelId, null)}
               className={cn(
-                'w-full text-left px-3 py-2 rounded-lg border text-[11px] font-mono transition-all',
+                'w-full text-left px-3 py-2 rounded-lg border text-[11px] transition-all',
                 skillId === null
                   ? 'border-cyan-500/30 bg-cyan-500/8 text-slate-200'
                   : 'border-white/[0.05] text-slate-600 hover:border-white/[0.10]',
@@ -290,7 +299,7 @@ function ConfigStep({ providerId, modelId, skillId, agent, onChange }: {
                 key={s.id}
                 onClick={() => onChange(providerId, modelId, s.id)}
                 className={cn(
-                  'w-full text-left px-3 py-2 rounded-lg border text-[11px] font-mono transition-all',
+                  'w-full text-left px-3 py-2 rounded-lg border text-[11px] transition-all',
                   skillId === s.id
                     ? 'border-cyan-500/30 bg-cyan-500/8 text-slate-200'
                     : 'border-white/[0.05] text-slate-600 hover:border-white/[0.10]',
@@ -304,7 +313,7 @@ function ConfigStep({ providerId, modelId, skillId, agent, onChange }: {
       )}
       <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-white/[0.02] border border-white/[0.05]">
         <Shield size={10} className="text-slate-600 flex-shrink-0" />
-        <span className="text-[10px] font-mono text-slate-600">Permissions: filesystem read/write, git, shell (sandboxed)</span>
+        <span className="text-[11px] text-slate-600">Permissions: filesystem read/write, git, shell (sandboxed)</span>
       </div>
     </div>
   )
@@ -321,19 +330,19 @@ function SummaryStep({ config }: { config: SessionLaunchConfig }) {
   ]
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-[11px] font-mono text-slate-600">
+      <p className="text-[11px] text-slate-600">
         Review the session configuration before launching.
       </p>
       <div className="glass rounded-xl border border-white/[0.06] overflow-hidden">
         {rows.map((row, i) => (
           <div key={row.label} className={cn(
-            'flex items-center gap-3 px-4 py-2.5 text-[11px] font-mono',
+            'flex items-center gap-3 px-4 py-2.5 text-[11px] ',
             i > 0 && 'border-t border-white/[0.04]',
           )}>
             <span className="text-slate-700 w-20 flex-shrink-0">{row.label}</span>
             <div className="flex-1 min-w-0">
               <div className="text-slate-300">{row.value}</div>
-              {row.sub && <div className="text-slate-700 text-[9px] mt-0.5">{row.sub}</div>}
+              {row.sub && <div className="text-slate-700 text-[11px] mt-0.5">{row.sub}</div>}
             </div>
             <ChevronRight size={10} className="text-slate-800 flex-shrink-0" />
           </div>
@@ -341,7 +350,7 @@ function SummaryStep({ config }: { config: SessionLaunchConfig }) {
       </div>
       <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-emerald-500/[0.04] border border-emerald-500/15">
         <Zap size={10} className="text-emerald-500 flex-shrink-0" />
-        <span className="text-[10px] font-mono text-emerald-600">Ready to launch an isolated runtime session.</span>
+        <span className="text-[11px] text-emerald-600">Ready to launch an isolated runtime session.</span>
       </div>
     </div>
   )
@@ -430,7 +439,7 @@ function LaunchSequence({ config, onDone, onRetry }: { config: SessionLaunchConf
             </div>
             <div className="flex-1 min-w-0">
               <div className={cn(
-                'text-[11px] font-mono transition-colors',
+                'text-[11px] transition-colors',
                 step.status === 'done'    ? 'text-slate-400'
                 : step.status === 'running' ? 'text-cyan-300'
                 : step.status === 'error'   ? 'text-crimson-400'
@@ -440,7 +449,7 @@ function LaunchSequence({ config, onDone, onRetry }: { config: SessionLaunchConf
               </div>
               {(step.status === 'done' || step.status === 'running' || step.status === 'error') && (
                 <div className={cn(
-                  'text-[9px] font-mono mt-0.5',
+                  'text-[11px] mt-0.5',
                   step.status === 'error' ? 'text-crimson-500/70' : 'text-slate-700',
                 )}>
                   {step.detail}
@@ -462,18 +471,18 @@ function LaunchSequence({ config, onDone, onRetry }: { config: SessionLaunchConf
           >
             <div className="flex items-center gap-2 px-4 py-2 rounded-full bg-crimson-500/10 border border-crimson-500/25">
               <AlertTriangle size={11} className="text-crimson-400" />
-              <span className="text-[11px] font-mono text-crimson-400">Session launch failed</span>
+              <span className="text-[11px] text-crimson-400">Session launch failed</span>
             </div>
             <div className="flex gap-2">
               <button
                 onClick={handleRetry}
-                className="flex items-center gap-1.5 px-4 py-1.5 rounded-xl text-[11px] font-mono bg-white/[0.04] text-slate-400 border border-white/[0.08] hover:bg-white/[0.07] transition-all"
+                className="flex items-center gap-1.5 px-4 py-1.5 rounded-xl text-[11px] bg-white/[0.04] text-slate-400 border border-white/[0.08] hover:bg-white/[0.07] transition-all"
               >
                 Try again
               </button>
               <button
                 onClick={onDone}
-                className="flex items-center gap-1.5 px-4 py-1.5 rounded-xl text-[11px] font-mono text-slate-600 hover:text-slate-400 transition-all"
+                className="flex items-center gap-1.5 px-4 py-1.5 rounded-xl text-[11px] text-slate-600 hover:text-slate-400 transition-all"
               >
                 Close
               </button>
@@ -495,11 +504,11 @@ function LaunchSequence({ config, onDone, onRetry }: { config: SessionLaunchConf
                 animate={{ opacity: [1, 0.3, 1] }}
                 transition={{ duration: 1.5, repeat: Infinity }}
               />
-              <span className="text-[11px] font-mono text-emerald-400">Session live</span>
+              <span className="text-[11px] text-emerald-400">Session live</span>
             </div>
             <button
               onClick={onDone}
-              className="flex items-center gap-2 px-5 py-2 rounded-xl text-[12px] font-mono bg-cyan-500/10 text-cyan-400 border border-cyan-500/25 hover:border-cyan-500/40 hover:bg-cyan-500/15 transition-all"
+              className="flex items-center gap-2 px-5 py-2 rounded-xl text-[12px] bg-cyan-500/10 text-cyan-400 border border-cyan-500/25 hover:border-cyan-500/40 hover:bg-cyan-500/15 transition-all"
             >
               <Sparkles size={12} />
               Open session
@@ -521,11 +530,18 @@ interface SpawnSessionModalProps {
 
 export function SpawnSessionModal({ onClose, initialWorkspace }: SpawnSessionModalProps) {
   const { spawnSession } = useRuntime()
-  const [step, setStep] = useState<WizardStep>('workspace')
+  const { workspaces } = useGraphWorkspaces()
+  const { agents } = useGraphAgents()
+  const { nodes } = useTaskGraph()
+  const branchSuggestions = [...new Set(
+    nodes.filter(n => n.branch).map(n => n.branch as string),
+  )]
 
   const preselected = initialWorkspace
-    ? mockWorkspaces.find(w => w.id === initialWorkspace) ?? null
+    ? workspaces.find(w => w.id === initialWorkspace) ?? null
     : null
+
+  const [step, setStep] = useState<WizardStep>('workspace')
 
   const [workspace, setWorkspace] = useState<Workspace | null>(preselected)
   const [agent,     setAgent]     = useState<Agent | null>(null)
@@ -606,7 +622,7 @@ export function SpawnSessionModal({ onClose, initialWorkspace }: SpawnSessionMod
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         transition={{ duration: 0.15 }}
-        className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
+        className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
         onClick={e => { if (e.target === e.currentTarget) onClose() }}
       >
         <motion.div
@@ -661,13 +677,13 @@ export function SpawnSessionModal({ onClose, initialWorkspace }: SpawnSessionMod
                       transition={{ duration: 0.15 }}
                     >
                       {step === 'workspace' && (
-                        <WorkspaceStep selected={workspace} onSelect={ws => { setWorkspace(ws); setTimeout(() => setStep('agent'), 150) }} />
+                        <WorkspaceStep workspaces={workspaces} selected={workspace} onSelect={ws => { setWorkspace(ws); setTimeout(() => setStep('agent'), 150) }} />
                       )}
                       {step === 'agent' && (
-                        <AgentStep selected={agent} onSelect={a => { setAgent(a); setTimeout(() => setStep('branch'), 150) }} />
+                        <AgentStep agents={agents} selected={agent} onSelect={a => { setAgent(a); setTimeout(() => setStep('branch'), 150) }} />
                       )}
                       {step === 'branch' && (
-                        <BranchStep value={branch} onChange={setBranch} />
+                        <BranchStep value={branch} onChange={setBranch} suggestions={branchSuggestions} />
                       )}
                       {step === 'config' && (
                         <ConfigStep
@@ -694,7 +710,7 @@ export function SpawnSessionModal({ onClose, initialWorkspace }: SpawnSessionMod
                   <button
                     onClick={back}
                     disabled={step === 'workspace'}
-                    className="text-[11px] font-mono text-slate-600 hover:text-slate-400 disabled:opacity-30 transition-colors"
+                      className="text-[11px] text-slate-600 hover:text-slate-400 disabled:opacity-30 transition-colors"
                   >
                     ← Back
                   </button>
@@ -717,7 +733,7 @@ export function SpawnSessionModal({ onClose, initialWorkspace }: SpawnSessionMod
                       onClick={advance}
                       disabled={!canAdvance()}
                       className={cn(
-                        'flex items-center gap-2 px-4 py-1.5 rounded-lg text-[11px] font-mono border transition-all disabled:opacity-40',
+                        'flex items-center gap-2 px-4 py-1.5 rounded-lg text-[11px] border transition-all disabled:opacity-40',
                         step === 'summary'
                           ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/25 hover:border-emerald-500/40'
                           : 'bg-cyan-500/10 text-cyan-400 border-cyan-500/20 hover:border-cyan-500/35',

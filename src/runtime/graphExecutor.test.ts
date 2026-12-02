@@ -67,7 +67,11 @@ export function runGraphExecutorTests(): void {
   }
 
   const ready = computeReadyNodes(
-    nodes.map(n => (n.id === 'st-001' ? { ...n, status: 'done' as const } : n)),
+    nodes.map(n => {
+      if (n.id === 'st-001') return { ...n, status: 'done' as const }
+      if (n.id === 'st-002') return { ...n, status: 'pending' as const }
+      return n
+    }),
     edges,
   )
   if (!ready.includes('st-002')) {
@@ -78,3 +82,5 @@ export function runGraphExecutorTests(): void {
   }
 }
 
+runGraphExecutorTests()
+console.log('graphExecutor.test.ts: all passed')

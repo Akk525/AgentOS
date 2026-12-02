@@ -47,7 +47,7 @@ export function MemoryPanel() {
 
   if (!activeProject) {
     return (
-      <div className="flex items-center justify-center h-full text-sm text-slate-500 font-mono">
+      <div className="flex items-center justify-center h-full text-sm text-slate-500">
         Select a project to view agent memory
       </div>
     )
@@ -57,8 +57,8 @@ export function MemoryPanel() {
     <div className="flex flex-col h-full overflow-hidden">
       <div className="flex items-center gap-2 px-4 py-3 border-b border-white/[0.05] flex-shrink-0">
         <Brain size={14} className="text-violet-400" />
-        <span className="text-xs font-mono text-slate-400">Agent memory</span>
-        <span className="text-[10px] font-mono text-slate-700 ml-auto">{memories.length} entries</span>
+        <span className="text-xs text-slate-400">Agent memory</span>
+        <span className="text-[11px] text-slate-700 ml-auto">{memories.length} entries</span>
         <GlowButton
           variant="secondary"
           size="sm"
@@ -79,13 +79,13 @@ export function MemoryPanel() {
             onChange={e => setSearchQuery(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && void refresh()}
             placeholder="Search memories…"
-            className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-white/[0.03] border border-white/[0.06] text-[11px] font-mono text-slate-300 placeholder:text-slate-700"
+            className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-white/[0.03] border border-white/[0.06] text-[11px] text-slate-300 placeholder:text-slate-700"
           />
         </div>
         <select
           value={typeFilter}
           onChange={e => setTypeFilter(e.target.value as AgentMemoryType | 'all')}
-          className="px-2 py-1.5 rounded-lg bg-white/[0.03] border border-white/[0.06] text-[10px] font-mono text-slate-400"
+          className="px-2 py-1.5 rounded-lg bg-white/[0.03] border border-white/[0.06] text-[11px] text-slate-400"
         >
           {MEMORY_TYPES.map(t => (
             <option key={t} value={t}>
@@ -97,9 +97,9 @@ export function MemoryPanel() {
 
       <div className="flex-1 overflow-y-auto scrollbar-thin p-4 space-y-2">
         {loading ? (
-          <p className="text-[11px] font-mono text-slate-600">Loading memories…</p>
+          <p className="text-[11px] text-slate-600">Loading memories…</p>
         ) : memories.length === 0 ? (
-          <p className="text-[11px] font-mono text-slate-600">
+          <p className="text-[11px] text-slate-600">
             No memories yet. Complete build/review/test tasks to capture project knowledge.
           </p>
         ) : (
@@ -108,7 +108,7 @@ export function MemoryPanel() {
               key={memory.id}
               className="rounded-xl border border-white/[0.05] bg-white/[0.02] p-3 space-y-1.5"
             >
-              <div className="flex items-center gap-2 text-[9px] font-mono uppercase tracking-widest">
+              <div className="flex items-center gap-2 text-[11px] font-medium">
                 <span className="text-violet-400">{memory.memoryType}</span>
                 {memory.agentRole && (
                   <span className="text-slate-600">· {memory.agentRole}</span>
@@ -123,7 +123,7 @@ export function MemoryPanel() {
                   {memory.tags.filter(t => !t.startsWith('hash:')).map(tag => (
                     <span
                       key={tag}
-                      className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-white/[0.04] text-slate-500"
+                      className="text-[11px] px-1.5 py-0.5 rounded bg-white/[0.04] text-slate-500"
                     >
                       {tag}
                     </span>

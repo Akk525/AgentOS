@@ -8,7 +8,7 @@ export function WebFallbackBanner() {
 
   return (
     <div className="flex items-center justify-between gap-3 border-b border-amber-500/15 bg-amber-500/5 px-4 py-2">
-      <div className="flex items-center gap-2 text-[11px] font-mono text-amber-600/80">
+      <div className="flex items-center gap-2 text-[11px] text-amber-600/80">
         <Monitor size={11} className="flex-shrink-0" />
         <span>Web preview — run <code className="text-amber-500/90">npm run dev</code> for the full desktop app with persistence.</span>
       </div>

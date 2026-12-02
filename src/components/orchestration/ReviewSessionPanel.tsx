@@ -35,11 +35,11 @@ function ReviewCommentCard({ comment, index }: { comment: ReviewComment; index: 
     >
       <div className="flex items-center gap-2">
         <span className={cfg.color}>{cfg.icon}</span>
-        <span className={cn('text-[9px] font-mono uppercase tracking-wide', cfg.color)}>{comment.type}</span>
+        <span className={cn('text-[11px] uppercase tracking-wide', cfg.color)}>{comment.type}</span>
         {comment.file && (
           <>
             <span className="text-slate-800">·</span>
-            <div className="flex items-center gap-1 text-[9px] font-mono text-slate-600">
+            <div className="flex items-center gap-1 text-[11px] text-slate-600">
               <FileCode size={8} />
               <span className="truncate max-w-[160px]">
                 {comment.file.split('/').slice(-1)[0]}
@@ -48,11 +48,11 @@ function ReviewCommentCard({ comment, index }: { comment: ReviewComment; index: 
             </div>
           </>
         )}
-        <span className="ml-auto text-[8px] font-mono text-slate-800">
+        <span className="ml-auto text-[11px] text-slate-800">
           {formatRelativeTime(comment.timestamp)}
         </span>
       </div>
-      <p className="text-[10px] font-mono text-slate-400 leading-relaxed">{comment.content}</p>
+      <p className="text-[11px] text-slate-400 leading-relaxed">{comment.content}</p>
     </motion.div>
   )
 }
@@ -80,17 +80,17 @@ function ReviewCard({ review }: { review: ReviewSession }) {
               )}
             </div>
             <span className="text-[12px] font-semibold text-slate-300">{review.reviewerName}</span>
-            <span className="text-[9px] font-mono text-slate-700">reviewing patch</span>
+            <span className="text-[11px] text-slate-700">reviewing patch</span>
           </div>
           {verdict && (
-            <div className={cn('flex items-center gap-1.5 text-[10px] font-mono', verdict.color)}>
+            <div className={cn('flex items-center gap-1.5 text-[11px]', verdict.color)}>
               {verdict.icon}
               {verdict.label}
             </div>
           )}
           {isActive && !verdict && (
             <motion.div
-              className="flex items-center gap-1.5 text-[9px] font-mono text-violet-400"
+              className="flex items-center gap-1.5 text-[11px] text-violet-400"
               animate={{ opacity: [1, 0.5, 1] }}
               transition={{ duration: 2, repeat: Infinity }}
             >
@@ -99,7 +99,7 @@ function ReviewCard({ review }: { review: ReviewSession }) {
           )}
         </div>
 
-        <div className="flex items-center gap-3 text-[9px] font-mono text-slate-700">
+        <div className="flex items-center gap-3 text-[11px] text-slate-700">
           {warnCount > 0 && (
             <span className="text-amber-600">{warnCount} warning{warnCount > 1 ? 's' : ''}</span>
           )}
@@ -114,7 +114,7 @@ function ReviewCard({ review }: { review: ReviewSession }) {
       <div className="p-4 space-y-2">
         {review.comments.length === 0 ? (
           <motion.div
-            className="flex items-center gap-2 text-[10px] font-mono text-slate-700"
+            className="flex items-center gap-2 text-[11px] text-slate-700"
             animate={{ opacity: [1, 0.4, 1] }}
             transition={{ duration: 2.5, repeat: Infinity }}
           >
@@ -143,12 +143,12 @@ export function ReviewSessionPanel() {
       {/* Awaiting assignment */}
       {pendingReview.length > 0 && (
         <div className="px-5 py-3 border-b border-white/[0.04] flex-shrink-0">
-          <div className="text-[9px] font-mono text-slate-700 uppercase tracking-widest mb-2">Awaiting reviewer</div>
+          <div className="text-[11px] text-slate-500 font-medium mb-2">Awaiting reviewer</div>
           {pendingReview.map(s => (
             <div key={s.id} className="flex items-center gap-2 px-3 py-2 rounded-lg bg-violet-500/6 border border-violet-500/15">
               <div className="w-1.5 h-1.5 rounded-full bg-violet-400" />
-              <span className="text-[10px] font-mono text-slate-400">{s.taskTitle}</span>
-              <span className="text-[9px] font-mono text-slate-700 ml-auto">{s.workspaceName}</span>
+              <span className="text-[11px] text-slate-400">{s.taskTitle}</span>
+              <span className="text-[11px] text-slate-700 ml-auto">{s.workspaceName}</span>
             </div>
           ))}
         </div>
@@ -157,7 +157,7 @@ export function ReviewSessionPanel() {
       {/* Active reviews */}
       <div className="flex-1 overflow-y-auto scrollbar-thin p-4 space-y-3">
         {reviewSessions.length === 0 ? (
-          <div className="flex items-center justify-center h-40 text-[11px] font-mono text-slate-700">
+          <div className="flex items-center justify-center h-40 text-[11px] text-slate-700">
             No active review sessions
           </div>
         ) : (

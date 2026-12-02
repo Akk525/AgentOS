@@ -3,18 +3,9 @@ import { Zap, Shield, Thermometer, Plus } from 'lucide-react'
 import { GlassPanel } from '../shared/GlassPanel'
 import { StatusPill } from '../shared/StatusPill'
 import { GlowButton } from '../shared/GlowButton'
-import { mockAgents } from '../../data/mockAgents'
+import { AgentAvatar } from '../shared/AgentAvatar'
+import { useGraphAgents } from '../../hooks/useGraphAgents'
 import { useSkills } from '../../hooks/useSkills'
-import type { Agent } from '../../types'
-
-const roleIcons: Record<Agent['role'], string> = {
-  debugger: '🐛',
-  reviewer: '👁',
-  'test-writer': '🧪',
-  refactorer: '♻️',
-  architect: '🏛',
-  general: '⚡',
-}
 
 const permissionColors: Record<string, string> = {
   read: 'text-slate-400 bg-slate-500/10',
@@ -25,6 +16,7 @@ const permissionColors: Record<string, string> = {
 
 export function AgentsView() {
   const { skills } = useSkills()
+  const { agents } = useGraphAgents()
 
   const resolveSkillName = (skillId: string) =>
     skills.find(s => s.id === skillId)?.name ?? skillId
@@ -42,7 +34,12 @@ export function AgentsView() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
-        {mockAgents.map((agent, i) => (
+        {agents.length === 0 && (
+          <div className="col-span-full text-center text-xs text-slate-600 py-12">
+            No agents on the task graph yet — create a project to get started.
+          </div>
+        )}
+        {agents.map((agent, i) => (
           <motion.div
             key={agent.id}
             initial={{ opacity: 0, y: 12 }}
@@ -54,12 +51,10 @@ export function AgentsView() {
               {/* Header */}
               <div className="flex items-start justify-between mb-3">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-white/[0.04] border border-white/[0.08] flex items-center justify-center text-lg flex-shrink-0">
-                    {roleIcons[agent.role]}
-                  </div>
+                  <AgentAvatar role={agent.role} status={agent.status} size="md" />
                   <div>
                     <div className="text-sm font-semibold text-white">{agent.name}</div>
-                    <div className="text-[11px] text-slate-500 mt-0.5 font-mono">{agent.model}</div>
+                    <div className="text-[11px] text-slate-500 mt-0.5 ">{agent.model}</div>
                   </div>
                 </div>
                 <StatusPill status={agent.status} />
@@ -71,32 +66,32 @@ export function AgentsView() {
               {/* Stats */}
               <div className="grid grid-cols-3 gap-2 mb-4">
                 <div className="text-center">
-                  <div className="text-xs font-mono font-semibold text-white">{agent.tasksCompleted}</div>
-                  <div className="text-[9px] text-slate-600 mt-0.5">completed</div>
+                  <div className="text-xs font-semibold text-white">{agent.tasksCompleted}</div>
+                  <div className="text-[11px] text-slate-600 mt-0.5">completed</div>
                 </div>
                 <div className="text-center border-x border-white/[0.06]">
-                  <div className="text-xs font-mono font-semibold text-emerald-400">{Math.round(agent.successRate * 100)}%</div>
-                  <div className="text-[9px] text-slate-600 mt-0.5">success</div>
+                  <div className="text-xs font-semibold text-emerald-400">{Math.round(agent.successRate * 100)}%</div>
+                  <div className="text-[11px] text-slate-600 mt-0.5">success</div>
                 </div>
                 <div className="text-center">
-                  <div className="text-xs font-mono font-semibold text-slate-300">{agent.avgRuntimeMinutes}m</div>
-                  <div className="text-[9px] text-slate-600 mt-0.5">avg time</div>
+                  <div className="text-xs font-semibold text-slate-300">{agent.avgRuntimeMinutes}m</div>
+                  <div className="text-[11px] text-slate-600 mt-0.5">avg time</div>
                 </div>
               </div>
 
               {/* Tools */}
               <div className="mb-3">
-                <div className="text-[9px] text-slate-600 font-mono uppercase tracking-wider mb-1.5 flex items-center gap-1">
+                <div className="text-[11px] text-slate-600 font-medium mb-1.5 flex items-center gap-1">
                   <Zap size={9} /> Tools
                 </div>
                 <div className="flex flex-wrap gap-1">
                   {agent.tools.slice(0, 4).map(tool => (
-                    <span key={tool} className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-white/[0.04] text-slate-500 border border-white/[0.05]">
+                    <span key={tool} className="text-[11px] px-1.5 py-0.5 rounded bg-white/[0.04] text-slate-500 border border-white/[0.05]">
                       {tool}
                     </span>
                   ))}
                   {agent.tools.length > 4 && (
-                    <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-white/[0.04] text-slate-600">
+                    <span className="text-[11px] px-1.5 py-0.5 rounded bg-white/[0.04] text-slate-600">
                       +{agent.tools.length - 4}
                     </span>
                   )}
@@ -106,14 +101,14 @@ export function AgentsView() {
               {/* Skills */}
               {agent.skills.length > 0 && (
                 <div className="mb-3">
-                  <div className="text-[9px] text-slate-600 font-mono uppercase tracking-wider mb-1.5">
+                  <div className="text-[11px] text-slate-600 font-medium mb-1.5">
                     Skills
                   </div>
                   <div className="flex flex-wrap gap-1">
                     {agent.skills.map(skillId => (
                       <span
                         key={skillId}
-                        className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-500 border border-emerald-500/20"
+                        className="text-[11px] px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-500 border border-emerald-500/20"
                       >
                         {resolveSkillName(skillId)}
                       </span>
@@ -126,17 +121,17 @@ export function AgentsView() {
               <div className="flex items-center justify-between pt-3 border-t border-white/[0.06]">
                 <div className="flex items-center gap-2">
                   {/* Permission */}
-                  <div className={`flex items-center gap-1 text-[9px] font-mono px-1.5 py-0.5 rounded ${permissionColors[agent.permissionLevel]}`}>
+                  <div className={`flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded ${permissionColors[agent.permissionLevel]}`}>
                     <Shield size={8} />
                     {agent.permissionLevel}
                   </div>
                   {/* Temperature */}
-                  <div className="flex items-center gap-1 text-[9px] font-mono text-slate-600">
+                  <div className="flex items-center gap-1 text-[11px] text-slate-600">
                     <Thermometer size={8} />
                     {agent.temperature}
                   </div>
                 </div>
-                <div className="text-[10px] font-mono text-slate-600">{agent.provider}</div>
+                <div className="text-[11px] text-slate-600">{agent.provider}</div>
               </div>
             </GlassPanel>
           </motion.div>

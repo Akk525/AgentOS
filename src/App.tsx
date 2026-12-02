@@ -20,16 +20,15 @@ export type View =
   | 'roadmap'
 
 function App() {
-  const [activeView, setActiveView] = useState<View>('dashboard')
+  const [activeView, setActiveView] = useState<View>('tasks')
   const [hasEntered, setHasEntered] = useState(
-    () => !!localStorage.getItem('agentos.entered')
+    () => !new URLSearchParams(window.location.search).has('welcome')
   )
   const { ready, isDesktop, error, init, status } = usePersistence()
 
   if (!hasEntered) {
     return (
       <Landing onEnter={() => {
-        localStorage.setItem('agentos.entered', '1')
         setHasEntered(true)
       }} />
     )

@@ -97,13 +97,13 @@ export function TakeoverPanel({ prevOutput, onReturnToAgent, onCommandRun }: Tak
               animate={{ scale: [1, 1.4, 1] }}
               transition={{ duration: 1.5, repeat: Infinity }}
             />
-            <span className="text-[11px] font-mono text-amber-300">Manual Control</span>
-            <span className="text-[10px] text-slate-600 font-mono ml-1">· agent paused</span>
+            <span className="text-[11px] text-amber-300">Manual Control</span>
+            <span className="text-[11px] text-slate-600 ml-1">· agent paused</span>
           </div>
         </div>
         <button
           onClick={onReturnToAgent}
-          className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-mono text-cyan-400 bg-cyan-500/10 border border-cyan-500/20 hover:border-cyan-500/35 transition-all"
+          className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] text-cyan-400 bg-cyan-500/10 border border-cyan-500/20 hover:border-cyan-500/35 transition-all"
         >
           <ArrowLeft size={10} />
           Return to Agent
@@ -115,9 +115,9 @@ export function TakeoverPanel({ prevOutput, onReturnToAgent, onCommandRun }: Tak
         <div className="px-5 pt-4 pb-2 border-b border-white/[0.04] opacity-30">
           <div className="flex items-center gap-1.5 mb-2">
             <Terminal size={9} className="text-slate-600" />
-            <span className="text-[9px] text-slate-700 font-mono uppercase tracking-widest">Agent output (read-only)</span>
+            <span className="text-[11px] text-slate-500 font-medium">Agent output (read-only)</span>
           </div>
-          <div className="font-mono text-[11px] text-slate-600 leading-relaxed max-h-24 overflow-hidden">
+          <div className="text-[11px] text-slate-600 leading-relaxed max-h-24 overflow-hidden">
             {prevOutput.slice(-6).map((line, i) => (
               <div key={i}>{line || <span>&nbsp;</span>}</div>
             ))}
@@ -126,9 +126,9 @@ export function TakeoverPanel({ prevOutput, onReturnToAgent, onCommandRun }: Tak
       )}
 
       {/* Live terminal output */}
-      <div className="flex-1 overflow-y-auto scrollbar-thin px-5 pt-4 font-mono text-[12px] leading-[1.7]">
+      <div className="flex-1 overflow-y-auto scrollbar-thin px-5 pt-4 text-[12px] leading-[1.7]">
         {liveOutput.length === 0 && (
-          <div className="text-[11px] text-slate-700 font-mono mb-4">
+          <div className="text-[11px] text-slate-700 mb-4">
             You have control. Type commands below. The agent is paused.
           </div>
         )}
@@ -153,14 +153,14 @@ export function TakeoverPanel({ prevOutput, onReturnToAgent, onCommandRun }: Tak
         style={{ borderColor: 'rgba(251,191,36,0.15)', background: 'rgba(0,0,0,0.3)' }}
       >
         <UserCheck size={12} className="text-amber-500/60 flex-shrink-0" />
-        <span className="text-amber-400/70 font-mono text-[12px] flex-shrink-0">❯</span>
+        <span className="text-amber-400/70 text-[12px] flex-shrink-0">❯</span>
         <input
           ref={inputRef}
           value={input}
           onChange={e => setInput(e.target.value)}
           onKeyDown={handleKeyDown}
           placeholder="Run a command... (↑↓ for history)"
-          className="flex-1 bg-transparent font-mono text-[12px] text-amber-200 placeholder-amber-900/60 outline-none"
+          className="flex-1 bg-transparent text-[12px] text-amber-200 placeholder-amber-900/60 outline-none"
           spellCheck={false}
           autoComplete="off"
           autoCorrect="off"

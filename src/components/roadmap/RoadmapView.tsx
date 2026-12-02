@@ -58,13 +58,13 @@ function PhaseCard({ phase, index, total }: { phase: RoadmapPhase; index: number
         isCurrent ? 'glass border border-violet-500/15 p-4 -mt-1 mb-2' : '',
       )}>
         <div className="flex items-center gap-2.5 mb-1.5">
-          <span className="text-[11px] font-mono text-slate-700">{phase.version}</span>
-          <span className={cn('text-[9px] font-mono px-1.5 py-0.5 rounded border', cfg.badge)}>
+          <span className="text-[11px] text-slate-700">{phase.version}</span>
+          <span className={cn('text-[11px] px-1.5 py-0.5 rounded border', cfg.badge)}>
             {cfg.badgeText}
           </span>
           {isCurrent && (
             <motion.span
-              className="text-[8px] font-mono text-violet-500"
+              className="text-[11px] text-violet-500"
               animate={{ opacity: [1, 0.4, 1] }}
               transition={{ duration: 2, repeat: Infinity }}
             >
@@ -74,13 +74,13 @@ function PhaseCard({ phase, index, total }: { phase: RoadmapPhase; index: number
         </div>
 
         <div className="text-[14px] font-semibold text-slate-200 mb-1">{phase.title}</div>
-        <p className="text-[11px] font-mono text-slate-600 mb-3 leading-relaxed">
+        <p className="text-[11px] text-slate-600 mb-3 leading-relaxed">
           {phase.description}
         </p>
 
         <ul className="space-y-1">
           {phase.items.map(item => (
-            <li key={item} className="flex items-start gap-2 text-[10px] font-mono text-slate-700">
+            <li key={item} className="flex items-start gap-2 text-[11px] text-slate-700">
               <span className="text-slate-800 mt-0.5 flex-shrink-0">—</span>
               {item}
             </li>
@@ -100,23 +100,23 @@ export function RoadmapView() {
       <div className="px-6 py-4 border-b border-white/[0.05] flex-shrink-0">
         <div className="flex items-end justify-between">
           <div>
-            <div className="text-[9px] font-mono text-slate-700 uppercase tracking-widest mb-1">
+            <div className="text-[11px] text-slate-500 font-medium mb-1">
               Roadmap
             </div>
             <div className="text-[15px] font-semibold text-slate-200">
               AgentOS development plan
             </div>
-            <p className="text-[11px] font-mono text-slate-600 mt-0.5">
+            <p className="text-[11px] text-slate-600 mt-0.5">
               Pillar-based phases toward Year 1 and Year 2 success.
             </p>
           </div>
           <div className="text-right">
-            <div className="text-[9px] font-mono text-slate-700 mb-1">progress</div>
+            <div className="text-[11px] text-slate-700 mb-1">progress</div>
             <div className="text-[20px] font-semibold text-slate-300">
               {done}
               <span className="text-[13px] text-slate-700">/{total}</span>
             </div>
-            <div className="text-[9px] font-mono text-slate-700">phases complete</div>
+            <div className="text-[11px] text-slate-700">phases complete</div>
           </div>
         </div>
       </div>
@@ -126,7 +126,7 @@ export function RoadmapView() {
           <PhaseCard key={phase.version} phase={phase} index={i} total={total} />
         ))}
 
-        <div className="pt-4 pb-8 text-center text-[9px] font-mono text-slate-800">
+        <div className="pt-4 pb-8 text-center text-[11px] text-slate-800">
           Full plan: docs/ROADMAP.md · Vision: docs/PRD.md
         </div>
       </div>

@@ -41,7 +41,7 @@ export function ToolCallList({ toolCalls }: ToolCallListProps) {
               className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-white/[0.03] transition-colors"
             >
               {/* Tool name badge */}
-              <span className={cn('text-[10px] font-mono px-2 py-0.5 rounded border flex-shrink-0', cfg.bg, cfg.color)}>
+              <span className={cn('text-[11px] font-mono px-2 py-0.5 rounded border flex-shrink-0', cfg.bg, cfg.color)}>
                 {call.name}
               </span>
 
@@ -54,7 +54,7 @@ export function ToolCallList({ toolCalls }: ToolCallListProps) {
 
               {/* Right meta */}
               <div className="flex items-center gap-2 flex-shrink-0">
-                <span className="text-[9px] font-mono text-slate-700 flex items-center gap-1">
+                <span className="text-[11px] font-mono text-slate-700 flex items-center gap-1">
                   <Clock size={9} />
                   {call.durationMs < 1000 ? `${call.durationMs}ms` : `${(call.durationMs / 1000).toFixed(1)}s`}
                 </span>
@@ -77,11 +77,11 @@ export function ToolCallList({ toolCalls }: ToolCallListProps) {
               >
                 <div className="p-4 space-y-3">
                   {/* Timestamp */}
-                  <div className="text-[9px] text-slate-700 font-mono">{formatTime(call.timestamp)}</div>
+                  <div className="text-[11px] text-slate-700 font-mono">{formatTime(call.timestamp)}</div>
 
                   {/* Input */}
                   <div>
-                    <div className="text-[9px] text-slate-700 font-mono uppercase tracking-widest mb-1.5">Input</div>
+                    <div className="text-[11px] text-slate-500 font-mono font-medium mb-1.5">Input</div>
                     <pre className="text-[11px] font-mono text-slate-500 whitespace-pre-wrap break-all leading-relaxed bg-white/[0.02] rounded-lg p-3">
                       {JSON.stringify(call.input, null, 2)}
                     </pre>
@@ -90,7 +90,7 @@ export function ToolCallList({ toolCalls }: ToolCallListProps) {
                   {/* Output */}
                   {call.output && (
                     <div>
-                      <div className="text-[9px] text-slate-700 font-mono uppercase tracking-widest mb-1.5">Output</div>
+                      <div className="text-[11px] text-slate-500 font-mono font-medium mb-1.5">Output</div>
                       <div className="text-[11px] font-mono text-emerald-500/70 bg-emerald-500/[0.04] rounded-lg p-3 leading-relaxed whitespace-pre-wrap">
                         {call.output}
                       </div>

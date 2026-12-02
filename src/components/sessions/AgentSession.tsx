@@ -1,10 +1,9 @@
 import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { ArrowLeft, GitBranch, TestTube, FileCode, AlertTriangle, Play, Coins, ChevronRight, Brain } from 'lucide-react'
-import { StatusPill } from '../shared/StatusPill'
+import { ArrowLeft, GitBranch, TestTube, FileCode, AlertTriangle, ChevronRight, Brain } from 'lucide-react'
 import { RuntimeBadge } from '../shared/RuntimeBadge'
-import { AgentAvatar } from '../shared/AgentAvatar'
-import { GlowButton } from '../shared/GlowButton'
+import { StatusPill } from '../shared/StatusPill'
+import { AgentMark } from '../shared/AgentMark'
 import { Timeline } from './Timeline'
 import { TerminalPanel } from './TerminalPanel'
 import { ToolCallList } from './ToolCallList'
@@ -29,13 +28,14 @@ interface AgentSessionProps {
   onBack: () => void
 }
 
-type Tab = 'terminal' | 'tools' | 'review' | 'diff'
+type Tab = 'terminal' | 'activity' | 'tools' | 'review' | 'diff'
 
 export function AgentSession({ task: propTask, onBack }: AgentSessionProps) {
   const { tasks } = useGraphTasks()
-  const task = propTask ?? tasks.find(t => t.status === 'running') ?? tasks[0]
+  const task = tasks.find(t => t.id === propTask?.id) ?? tasks.find(t => t.status === 'running') ?? tasks[0]
   const agent = task ? getTaskAgentDisplay(task) : null
-  const { session, loading: sessionLoading, fromStore } = useGraphSession(task?.id)
+  const taskId = task?.id
+  const { session, loading: sessionLoading, fromStore } = useGraphSession(taskId)
   const { approveReview, rejectReview, requestReviewChanges } = useExecution()
   const { enterReplay } = useReplay()
 
@@ -43,7 +43,12 @@ export function AgentSession({ task: propTask, onBack }: AgentSessionProps) {
     if (!task) return
     void enterReplay({ nodeId: task.id })
   }
-  const [activeTab, setActiveTab] = useState<Tab>(task?.status === 'review' ? 'review' : 'terminal')
+  const tabScope = task ? `${task.id}:${task.status}` : null
+  const [tabSelection, setTabSelection] = useState<{ scope: string | null; tab: Tab } | null>(null)
+  const activeTab = tabSelection?.scope === tabScope
+    ? tabSelection.tab
+    : task?.status === 'review' ? 'review' : 'terminal'
+  const setActiveTab = (tab: Tab) => setTabSelection({ scope: tabScope, tab })
   const [injectOpen, setInjectOpen] = useState(false)
 
   const {
@@ -55,15 +60,10 @@ export function AgentSession({ task: propTask, onBack }: AgentSessionProps) {
   } = useRuntime()
 
   useEffect(() => {
-    if (!task) return
-    setActiveTab(task.status === 'review' ? 'review' : 'terminal')
-  }, [task?.id, task?.status])
-
-  useEffect(() => {
-    if (!task) return
-    setActiveTaskId(task.id)
+    if (!taskId) return
+    setActiveTaskId(taskId)
     return () => setActiveTaskId(null)
-  }, [task?.id, setActiveTaskId])
+  }, [taskId, setActiveTaskId])
 
   if (!task) {
     return (
@@ -74,13 +74,13 @@ export function AgentSession({ task: propTask, onBack }: AgentSessionProps) {
         >
           <ArrowLeft size={14} />
         </button>
-        <p className="text-sm text-slate-500 font-mono">No task selected</p>
-        <p className="text-[11px] text-slate-700 font-mono">Select a task from the board to view its session</p>
+        <p className="text-sm text-slate-500 ">No task selected</p>
+        <p className="text-[11px] text-slate-700 ">Select a task from the board to view its session</p>
       </div>
     )
   }
 
-  if (sessionLoading || !session) {
+  if (sessionLoading || !session || session.taskId !== task.id) {
     return (
       <div className="relative flex flex-col h-full items-center justify-center gap-3">
         <button
@@ -89,7 +89,7 @@ export function AgentSession({ task: propTask, onBack }: AgentSessionProps) {
         >
           <ArrowLeft size={14} />
         </button>
-        <p className="text-sm text-slate-500 font-mono">Loading session…</p>
+        <p className="text-sm text-slate-500 ">Loading session…</p>
       </div>
     )
   }
@@ -105,7 +105,6 @@ export function AgentSession({ task: propTask, onBack }: AgentSessionProps) {
   const handleCommandRun = (cmd: string)        => runTerminalCommand(cmd)
 
   const allTerminalLines = [...session.terminalOutput, ...liveTerminalLines]
-  const terminalStartFrom = liveTerminalLines.length > 0 ? session.terminalOutput.length : 0
 
   const allEvents = [...session.events, ...injectedEvents].sort(
     (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
@@ -113,6 +112,7 @@ export function AgentSession({ task: propTask, onBack }: AgentSessionProps) {
 
   const tabs: { id: Tab; label: string; count?: number }[] = [
     { id: 'terminal', label: 'Output' },
+    { id: 'activity', label: 'Activity' },
     { id: 'tools', label: 'Tool Calls', count: session.toolCalls.length },
     { id: 'review', label: 'Review' },
     { id: 'diff', label: 'Diff' },
@@ -122,81 +122,91 @@ export function AgentSession({ task: propTask, onBack }: AgentSessionProps) {
   const totalFailed = session.testResults.reduce((s, t) => s + t.failed, 0)
 
   return (
-    <div className="flex flex-col h-full">
+    <div className="os-session flex flex-col h-full">
       {/* Session header */}
-      <div className="flex items-center gap-4 px-5 py-3.5 border-b border-white/[0.06] flex-shrink-0">
+      <div className="os-session-heading">
         <button
           onClick={onBack}
-          className="w-7 h-7 flex items-center justify-center rounded-lg text-slate-500 hover:text-slate-300 hover:bg-white/[0.04] transition-all flex-shrink-0"
+          className="os-icon-button shrink-0"
+          aria-label="Back to board"
         >
-          <ArrowLeft size={14} />
+          <ArrowLeft size={16} />
         </button>
 
-        {agent && <AgentAvatar role={agent.role} status={agent.status} size="sm" />}
-
         <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2.5 mb-0.5">
-            <h1 className="text-sm font-semibold text-slate-100 truncate leading-snug">{task.title}</h1>
-            <StatusPill status={task.status} />
+          <div className="flex items-center gap-3">
+            <h1 title={task.title}>{task.title}</h1>
+            <StatusPill status={task.status} className="shrink-0" />
             {recalledCount > 0 && (
-              <span className="text-[9px] font-mono text-violet-400 bg-violet-500/10 px-1.5 py-0.5 rounded border border-violet-500/20 flex items-center gap-1">
-                <Brain size={9} />
-                Recalled {recalledCount}
+              <span className="shrink-0 inline-flex items-center gap-1.5 h-5 px-2 rounded-full bg-white/[0.05] text-[11.5px] text-ink-2">
+                <Brain size={11} /> {recalledCount} memories recalled
               </span>
             )}
             {!fromStore && (
-              <span className="text-[9px] font-mono text-slate-600 bg-white/[0.04] px-1.5 py-0.5 rounded">
-                demo trace
+              <span className="shrink-0 h-5 px-2 rounded-full bg-white/[0.05] text-[11.5px] text-ink-3 inline-flex items-center">
+                Session data unavailable
               </span>
             )}
           </div>
-          <div className="flex items-center gap-2 text-[11px] text-slate-600 font-mono">
-            <span>{agent?.name}</span>
-            <ChevronRight size={9} className="text-slate-700" />
-            <span className="flex items-center gap-1"><GitBranch size={9} />{task.branch}</span>
-            <ChevronRight size={9} className="text-slate-700" />
-            <span className="text-slate-700">{task.repo}</span>
+          <div className="os-session-meta">
+            {agent && <AgentMark name={agent.name} role={task.assignedRole} live={isRunning} size={18} />}
+            <span className="text-ink-2">{agent?.name}</span>
+            <ChevronRight size={12} />
+            <GitBranch size={12} />
+            <code className="font-mono">{task.branch}</code>
+            {task.repo && (
+              <>
+                <ChevronRight size={12} />
+                <span>{task.repo}</span>
+              </>
+            )}
           </div>
         </div>
 
-        <div className="hidden lg:flex items-center gap-4 flex-shrink-0">
+        <dl className="os-session-stats hidden lg:flex">
           {task.runtimeSeconds !== undefined && (
-            <RuntimeBadge startSeconds={task.runtimeSeconds} running={isRunning} />
-          )}
-          {session.totalTokens && (
-            <div className="flex items-center gap-1.5 text-[11px] font-mono text-slate-600">
-              <Coins size={11} className="text-amber-600/60" />
-              <span>{(session.totalTokens / 1000).toFixed(1)}k</span>
-              {session.totalCostUsd && (
-                <span className="text-slate-700">${session.totalCostUsd.toFixed(3)}</span>
-              )}
+            <div className="os-session-stat">
+              <dt>Runtime</dt>
+              <dd><RuntimeBadge startSeconds={task.runtimeSeconds} running={isRunning} /></dd>
             </div>
           )}
+          {session.totalTokens ? (
+            <div className="os-session-stat">
+              <dt>Tokens</dt>
+              <dd>
+                {(session.totalTokens / 1000).toFixed(1)}k
+                {session.totalCostUsd ? <span className="text-ink-3 text-[12px]">${session.totalCostUsd.toFixed(3)}</span> : null}
+              </dd>
+            </div>
+          ) : null}
           {session.testResults.length > 0 && (
-            <div className="flex items-center gap-1.5 text-[11px] font-mono">
-              <TestTube size={11} className={totalFailed > 0 ? 'text-crimson-400' : 'text-emerald-400'} />
-              <span className={totalFailed > 0 ? 'text-crimson-400' : 'text-emerald-400'}>{totalPassed}p</span>
-              {totalFailed > 0 && <span className="text-crimson-400">{totalFailed}f</span>}
+            <div className="os-session-stat">
+              <dt>Tests</dt>
+              <dd>
+                <TestTube size={12} className={totalFailed > 0 ? 'text-fault' : 'text-nominal'} />
+                {totalPassed} passing
+                {totalFailed > 0 && <span className="text-fault">{totalFailed} failing</span>}
+              </dd>
             </div>
           )}
           {task.filesChanged && task.filesChanged.length > 0 && (
-            <div className="flex items-center gap-1.5 text-[11px] font-mono text-slate-600">
-              <FileCode size={11} />
-              <span>{task.filesChanged.length} files</span>
-              {task.linesAdded !== undefined && <span className="text-emerald-500/60">+{task.linesAdded}</span>}
-              {task.linesRemoved !== undefined && <span className="text-crimson-500/60">-{task.linesRemoved}</span>}
+            <div className="os-session-stat">
+              <dt>Changes</dt>
+              <dd>
+                <FileCode size={12} className="text-ink-3" />
+                {task.filesChanged.length} files
+                {task.linesAdded !== undefined && <span className="text-nominal text-[12px]">+{task.linesAdded}</span>}
+                {task.linesRemoved !== undefined && <span className="text-fault text-[12px]">−{task.linesRemoved}</span>}
+              </dd>
             </div>
           )}
           {task.riskScore !== undefined && task.riskScore > 0.4 && (
-            <div className="flex items-center gap-1 text-[11px] font-mono text-amber-400">
-              <AlertTriangle size={11} />
-              <span>{Math.round(task.riskScore * 100)}% risk</span>
+            <div className="os-session-stat">
+              <dt>Risk</dt>
+              <dd className="!text-attention"><AlertTriangle size={12} />{Math.round(task.riskScore * 100)}%</dd>
             </div>
           )}
-          <GlowButton variant="ghost" size="sm" icon={<Play size={11} />} onClick={handleReplay}>
-            Replay
-          </GlowButton>
-        </div>
+        </dl>
       </div>
 
       {/* Session controls strip */}
@@ -207,49 +217,22 @@ export function AgentSession({ task: propTask, onBack }: AgentSessionProps) {
         onInject={() => setInjectOpen(true)}
         onTakeover={handleTakeover}
         onReturnToAgent={handleReturnToAgent}
-        onRerunTests={() => {}}
         onReplay={handleReplay}
         isRunning={isRunning}
       />
 
       {/* Body */}
-      <div className="flex-1 flex overflow-hidden">
-        {/* Timeline */}
-        <div className="w-56 flex-shrink-0 border-r border-white/[0.05] overflow-y-auto scrollbar-thin p-4">
-          <div className="text-[9px] text-slate-700 font-mono uppercase tracking-widest mb-3">Timeline</div>
-          <Timeline events={allEvents} isLive={isRunning} />
-        </div>
-
+      <div className="os-session-body flex-1 flex overflow-hidden">
         {/* Centre panel */}
-        <div className="flex-1 flex flex-col overflow-hidden min-w-0">
-          {/* Tab bar */}
-          <div className="flex items-center gap-0.5 px-3 py-2 border-b border-white/[0.05] flex-shrink-0">
-            {tabs.map(tab => {
-              const isActive = activeTab === tab.id
-              return (
-                <button
-                  key={tab.id}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`relative px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 ${
-                    isActive ? 'text-slate-200' : 'text-slate-600 hover:text-slate-400'
-                  }`}
-                >
-                  {isActive && (
-                    <motion.div
-                      layoutId="tab-bg"
-                      className="absolute inset-0 rounded-lg bg-white/[0.07]"
-                      transition={{ type: 'spring', bounce: 0.2, duration: 0.35 }}
-                    />
-                  )}
-                  <span className="relative z-10">{tab.label}</span>
-                  {tab.count !== undefined && (
-                    <span className={`relative z-10 text-[10px] font-mono px-1 rounded ${isActive ? 'text-slate-400' : 'text-slate-700'}`}>
-                      {tab.count}
-                    </span>
-                  )}
-                </button>
-              )
-            })}
+        <div className="os-session-work flex-1 flex flex-col overflow-hidden min-w-0">
+          <div className="os-session-tabs" aria-label="Session panels">
+            {tabs.map(tab => (
+              <button type="button" key={tab.id} aria-pressed={activeTab === tab.id}
+                onClick={() => setActiveTab(tab.id)}>
+                {tab.label}
+                {tab.count !== undefined && <span>{tab.count}</span>}
+              </button>
+            ))}
           </div>
 
           {/* Content */}
@@ -270,12 +253,14 @@ export function AgentSession({ task: propTask, onBack }: AgentSessionProps) {
                         onReturnToAgent={handleReturnToAgent}
                         onCommandRun={handleCommandRun}
                       />
-                    : <TerminalPanel
-                        lines={allTerminalLines}
-                        taskId={task.id}
-                        isLive={isRunning}
-                        startFrom={terminalStartFrom}
-                      />
+                    : <TerminalPanel key={task.id} lines={allTerminalLines} isLive={isRunning} />
+                )}
+                {activeTab === 'activity' && (
+                  <section className="os-session-activity scrollbar-thin" aria-label="Session activity">
+                    {allEvents.length > 0 ? <Timeline events={allEvents} isLive={isRunning} /> : (
+                      <p className="os-inspector-description">No activity recorded yet.</p>
+                    )}
+                  </section>
                 )}
                 {activeTab === 'tools' && <ToolCallList toolCalls={session.toolCalls} />}
                 {activeTab === 'review' && (
@@ -298,38 +283,38 @@ export function AgentSession({ task: propTask, onBack }: AgentSessionProps) {
         </div>
 
         {/* Right: files + tests */}
-        <div className="w-52 flex-shrink-0 border-l border-white/[0.05] flex flex-col overflow-y-auto scrollbar-thin">
+        <div className="os-session-evidence scrollbar-thin">
           <div className="p-4 border-b border-white/[0.05]">
-            <div className="text-[9px] text-slate-700 font-mono uppercase tracking-widest mb-3">Files Touched</div>
+            <h2 className="os-session-panel-title">Files touched</h2>
             <div className="space-y-1">
               {(task.filesChanged ?? []).map(f => (
                 <motion.div
                   key={f}
                   whileHover={{ x: 2 }}
-                  className="text-[11px] font-mono text-slate-500 hover:text-slate-300 cursor-pointer truncate transition-colors flex items-center gap-1"
+                  className="text-[11px] text-slate-500 hover:text-slate-300 cursor-pointer truncate transition-colors flex items-center gap-1"
                 >
                   <span className="text-slate-700 flex-shrink-0">›</span>
                   <span className="truncate">{f.split('/').slice(-1)[0]}</span>
                 </motion.div>
               ))}
               {(!task.filesChanged || task.filesChanged.length === 0) && (
-                <div className="text-[11px] text-slate-700 font-mono">No files yet</div>
+                <p className="os-inspector-description">No files yet</p>
               )}
             </div>
             {task.linesAdded !== undefined && (
               <div className="flex items-center gap-2 mt-3 pt-3 border-t border-white/[0.04]">
-                <span className="text-[11px] font-mono text-emerald-500">+{task.linesAdded}</span>
+                <span className="text-[11px] text-emerald-500">+{task.linesAdded}</span>
                 {task.linesRemoved !== undefined && (
-                  <span className="text-[11px] font-mono text-crimson-500">-{task.linesRemoved}</span>
+                  <span className="text-[11px] text-crimson-500">-{task.linesRemoved}</span>
                 )}
               </div>
             )}
           </div>
 
           <div className="p-4">
-            <div className="text-[9px] text-slate-700 font-mono uppercase tracking-widest mb-3">Tests</div>
+            <h2 className="os-session-panel-title">Tests</h2>
             {session.testResults.length === 0 ? (
-              <div className="text-[11px] text-slate-700 font-mono">Not run yet</div>
+              <p className="os-inspector-description">No test results yet</p>
             ) : (
               <div className="space-y-3">
                 {session.testResults.map(tr => {
@@ -338,8 +323,8 @@ export function AgentSession({ task: propTask, onBack }: AgentSessionProps) {
                   return (
                     <div key={tr.suite}>
                       <div className="flex items-center justify-between mb-1">
-                        <span className="text-[10px] font-mono text-slate-600 truncate flex-1">{tr.suite}</span>
-                        <span className="text-[10px] font-mono text-emerald-500 flex-shrink-0 ml-1">{tr.passed}</span>
+                        <span className="text-[11px] text-slate-600 truncate flex-1">{tr.suite}</span>
+                        <span className="text-[11px] text-emerald-500 flex-shrink-0 ml-1">{tr.passed}</span>
                       </div>
                       <div className="h-[3px] bg-white/[0.05] rounded-full overflow-hidden">
                         <motion.div
@@ -352,7 +337,7 @@ export function AgentSession({ task: propTask, onBack }: AgentSessionProps) {
                     </div>
                   )
                 })}
-                <div className="pt-1 text-[10px] font-mono text-slate-600">
+                <div className="pt-1 text-[11px] text-slate-600">
                   {totalPassed} passing · {(session.testResults.reduce((s, t) => s + t.durationMs, 0) / 1000).toFixed(1)}s
                 </div>
               </div>
@@ -362,7 +347,7 @@ export function AgentSession({ task: propTask, onBack }: AgentSessionProps) {
           <PermissionsPanel />
           <SessionArchivePanel
             onReplay={archive => {
-              const match = tasks.find(t => t.title === archive.taskTitle)
+              const match = tasks.find(t => t.id === archive.id || t.title === archive.taskTitle)
               if (match) void enterReplay({ nodeId: match.id })
             }}
           />

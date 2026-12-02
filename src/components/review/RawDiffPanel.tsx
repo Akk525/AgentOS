@@ -29,21 +29,21 @@ export function RawDiffPanel() {
           <GitCompare size={12} className="text-slate-600" />
           <span className="text-[12px] font-semibold text-slate-300">Live diff</span>
           {!isDesktop && (
-            <span className="text-[9px] font-mono text-amber-600/70 bg-amber-500/8 border border-amber-500/15 px-1.5 py-0.5 rounded">
+            <span className="text-[11px] font-mono text-amber-600/70 bg-amber-500/8 border border-amber-500/15 px-1.5 py-0.5 rounded">
               simulated
             </span>
           )}
           {!isEmpty && (
             <div className="flex items-center gap-2 ml-2">
-              <span className="text-[10px] font-mono text-emerald-500">+{additions}</span>
-              <span className="text-[10px] font-mono text-crimson-400">−{deletions}</span>
+              <span className="text-[11px] font-mono text-emerald-500">+{additions}</span>
+              <span className="text-[11px] font-mono text-crimson-400">−{deletions}</span>
             </div>
           )}
         </div>
         <button
           onClick={() => getGitDiff()}
           disabled={commandRunning}
-          className="flex items-center gap-1 px-2 py-1 rounded-lg text-[9px] font-mono text-slate-600 hover:text-slate-300 border border-white/[0.06] hover:border-white/[0.12] transition-all disabled:opacity-40"
+          className="flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-mono text-slate-600 hover:text-slate-300 border border-white/[0.06] hover:border-white/[0.12] transition-all disabled:opacity-40"
         >
           <RefreshCw size={8} className={commandRunning ? 'animate-spin' : ''} />
           Refresh
@@ -55,7 +55,7 @@ export function RawDiffPanel() {
         <div className="px-4 py-2 border-b border-white/[0.04] flex items-center gap-2 flex-shrink-0 overflow-x-auto scrollbar-thin">
           <FileDiff size={9} className="text-slate-700 flex-shrink-0" />
           {changedFiles.map(f => (
-            <span key={f} className="text-[9px] font-mono text-slate-600 bg-white/[0.03] px-1.5 py-0.5 rounded border border-white/[0.05] flex-shrink-0">
+            <span key={f} className="text-[11px] font-mono text-slate-600 bg-white/[0.03] px-1.5 py-0.5 rounded border border-white/[0.05] flex-shrink-0">
               {f}
             </span>
           ))}
@@ -69,7 +69,7 @@ export function RawDiffPanel() {
             <GitCompare size={24} strokeWidth={1} />
             <div className="text-center">
               <div className="text-[12px] font-mono text-slate-600 mb-1">No file changes yet</div>
-              <div className="text-[10px] font-mono text-slate-700">Run a session or edit files to see the diff here.</div>
+              <div className="text-[11px] font-mono text-slate-700">Run a session or edit files to see the diff here.</div>
             </div>
           </div>
         ) : (
@@ -95,7 +95,7 @@ export function RawDiffPanel() {
                   )}
                 >
                   <span className={cn(
-                    'w-4 flex-shrink-0 flex items-center justify-center text-[10px] select-none',
+                    'w-4 flex-shrink-0 flex items-center justify-center text-[11px] select-none',
                     isAdd  && 'text-emerald-500/60',
                     isDel  && 'text-crimson-500/60',
                   )}>

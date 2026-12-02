@@ -63,18 +63,18 @@ export function ReplayPanel() {
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: 12 }}
-      className="fixed inset-x-4 bottom-10 z-50 max-w-5xl mx-auto rounded-2xl border border-violet-500/20 bg-[#08080f]/95 backdrop-blur-xl shadow-2xl overflow-hidden"
+      className="fixed inset-x-4 bottom-10 z-50 max-w-5xl mx-auto rounded-2xl border border-violet-500/20 bg-panel shadow-2xl overflow-hidden"
     >
       <div className="flex items-center justify-between px-4 py-2 border-b border-white/[0.06]">
         <div className="min-w-0">
-          <div className="text-[10px] font-mono text-violet-400 uppercase tracking-widest">Replay mode</div>
+          <div className="text-[11px] text-violet-400 font-medium">Replay mode</div>
           <div className="text-xs text-slate-300 truncate">
             {chain?.projectTitle}
             {chain?.epic ? ` → ${chain.epic.title}` : ''}
             {chain ? ` · ${chain.stepCount} steps` : ''}
           </div>
           {chain?.goalText && (
-            <div className="text-[10px] text-slate-600 truncate max-w-xl">{chain.goalText}</div>
+            <div className="text-[11px] text-slate-600 truncate max-w-xl">{chain.goalText}</div>
           )}
         </div>
         <button
@@ -87,9 +87,9 @@ export function ReplayPanel() {
       </div>
 
       {loading ? (
-        <div className="px-4 py-8 text-center text-sm text-slate-500 font-mono">Loading provenance…</div>
+        <div className="px-4 py-8 text-center text-sm text-slate-500">Loading provenance…</div>
       ) : totalSteps === 0 ? (
-        <div className="px-4 py-8 text-center text-sm text-slate-500 font-mono">No replay steps for this scope.</div>
+        <div className="px-4 py-8 text-center text-sm text-slate-500">No replay steps for this scope.</div>
       ) : (
         <>
           <div className="px-4 py-3 border-b border-white/[0.04] flex items-center gap-3">
@@ -108,7 +108,7 @@ export function ReplayPanel() {
                 onChange={e => seek(Number(e.target.value))}
                 className="flex-1 accent-violet-500"
               />
-              <span className="text-[10px] font-mono text-slate-500 whitespace-nowrap">
+              <span className="text-[11px] text-slate-500 whitespace-nowrap">
                 {currentIndex + 1} / {totalSteps}
               </span>
             </div>
@@ -122,10 +122,10 @@ export function ReplayPanel() {
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-0 max-h-[45vh] overflow-hidden">
             <div className="p-4 border-b lg:border-b-0 lg:border-r border-white/[0.04] overflow-y-auto scrollbar-thin">
-              <div className="text-[9px] font-mono text-slate-600 uppercase tracking-widest mb-2">Step detail</div>
+              <div className="text-[11px] text-slate-600 font-medium mb-2">Step detail</div>
               {step && (
                 <div className="space-y-2">
-                  <div className="flex items-center gap-2 text-[10px] font-mono text-slate-500">
+                  <div className="flex items-center gap-2 text-[11px] text-slate-500">
                     <GitBranch size={10} />
                     <span>{step.type}</span>
                     <span className="text-slate-700">·</span>
@@ -135,7 +135,7 @@ export function ReplayPanel() {
                   {snapshot?.nodeTitle && (
                     <p className="text-[11px] text-slate-500">Node: {snapshot.nodeTitle}</p>
                   )}
-                  <div className="flex items-center gap-3 text-[10px] font-mono text-slate-600">
+                  <div className="flex items-center gap-3 text-[11px] text-slate-600">
                     {tokens !== undefined && (
                       <span className="flex items-center gap-1">
                         <Cpu size={9} />
@@ -151,7 +151,7 @@ export function ReplayPanel() {
                   </div>
                   {recalledMemories.length > 0 && (
                     <div className="pt-2 border-t border-white/[0.04] space-y-1">
-                      <div className="text-[9px] font-mono text-violet-500 uppercase tracking-widest">
+                      <div className="text-[11px] text-violet-500 font-medium">
                         Recalled memory
                       </div>
                       {recalledMemories.map(m => (
@@ -163,7 +163,7 @@ export function ReplayPanel() {
                   )}
                   {step?.type === 'skill_loaded' && (
                     <div className="pt-2 border-t border-white/[0.04] space-y-1">
-                      <div className="text-[9px] font-mono text-emerald-500 uppercase tracking-widest">
+                      <div className="text-[11px] text-emerald-500 font-medium">
                         Skills loaded
                       </div>
                       <p className="text-[11px] text-slate-400">
@@ -173,17 +173,17 @@ export function ReplayPanel() {
                   )}
                   {step && ['read_file', 'search_code', 'run_tests', 'get_git_diff'].includes(step.type) && (
                     <div className="pt-2 border-t border-white/[0.04] space-y-1">
-                      <div className="text-[9px] font-mono text-cyan-500 uppercase tracking-widest">
+                      <div className="text-[11px] text-cyan-500 font-medium">
                         Skill tool: {step.type}
                       </div>
                       {typeof payload.tool === 'string' && (
-                        <p className="text-[10px] font-mono text-slate-500">
+                        <p className="text-[11px] text-slate-500">
                           {payload.tool}
                           {payload.args ? ` ${JSON.stringify(payload.args)}` : ''}
                         </p>
                       )}
                       {(payload.detail as string | undefined) && (
-                        <pre className="text-[10px] font-mono text-slate-500 whitespace-pre-wrap max-h-32 overflow-y-auto">
+                        <pre className="text-[11px] text-slate-500 whitespace-pre-wrap max-h-32 overflow-y-auto">
                           {String(payload.detail).slice(0, 2000)}
                         </pre>
                       )}
@@ -191,12 +191,12 @@ export function ReplayPanel() {
                   )}
                   {chain && chain.tasks.length > 0 && (
                     <div className="pt-2 border-t border-white/[0.04]">
-                      <div className="text-[9px] font-mono text-slate-700 uppercase tracking-widest mb-1">Tasks</div>
+                      <div className="text-[11px] text-slate-500 font-medium mb-1">Tasks</div>
                       <div className="flex flex-wrap gap-1">
                         {chain.tasks.map(t => (
                           <span
                             key={t.id}
-                            className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-white/[0.03] text-slate-500 border border-white/[0.05]"
+                            className="text-[11px] px-1.5 py-0.5 rounded bg-white/[0.03] text-slate-500 border border-white/[0.05]"
                           >
                             {t.title}
                           </span>
@@ -208,31 +208,31 @@ export function ReplayPanel() {
               )}
               {snapshot?.traceEvents && snapshot.traceEvents.length > 0 && (
                 <div className="mt-4">
-                  <div className="text-[9px] font-mono text-slate-700 uppercase tracking-widest mb-2">Session trace</div>
+                  <div className="text-[11px] text-slate-500 font-medium mb-2">Session trace</div>
                   <Timeline events={snapshot.traceEvents} isLive={false} />
                 </div>
               )}
             </div>
 
             <div className="p-4 overflow-y-auto scrollbar-thin">
-              <div className="text-[9px] font-mono text-slate-600 uppercase tracking-widest mb-2">Snapshot</div>
+              <div className="text-[11px] text-slate-600 font-medium mb-2">Snapshot</div>
               {snapshot?.diff && snapshot.diff.length > 0 ? (
                 <div className="space-y-2">
                   {snapshot.diff.slice(0, 1).map(file => (
                     <DiffViewer key={file.path} file={file} />
                   ))}
                   {snapshot.diff.length > 1 && (
-                    <p className="text-[10px] font-mono text-slate-600">
+                    <p className="text-[11px] text-slate-600">
                       +{snapshot.diff.length - 1} more files at this step
                     </p>
                   )}
                 </div>
               ) : snapshot?.terminalTail && snapshot.terminalTail.length > 0 ? (
-                <pre className="text-[10px] font-mono text-slate-500 whitespace-pre-wrap bg-black/30 rounded-lg p-3 border border-white/[0.04]">
+                <pre className="text-[11px] text-slate-500 whitespace-pre-wrap bg-black/30 rounded-lg p-3 border border-white/[0.04]">
                   {snapshot.terminalTail.join('\n')}
                 </pre>
               ) : (
-                <p className="text-[11px] text-slate-600 font-mono">No diff or terminal output at this step.</p>
+                <p className="text-[11px] text-slate-600">No diff or terminal output at this step.</p>
               )}
             </div>
           </div>

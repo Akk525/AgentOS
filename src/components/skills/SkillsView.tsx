@@ -39,10 +39,10 @@ export function SkillsView() {
       </div>
 
       {loading && skills.length === 0 && (
-        <p className="text-xs font-mono text-slate-600">Loading skills…</p>
+        <p className="text-xs text-slate-600">Loading skills…</p>
       )}
       {error && (
-        <p className="text-xs font-mono text-crimson-400 mb-4">{error}</p>
+        <p className="text-xs text-crimson-400 mb-4">{error}</p>
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -68,25 +68,25 @@ export function SkillsView() {
                       <Zap size={13} className={cat.color} />
                       <h3 className="text-sm font-semibold text-white">{skill.name}</h3>
                     </div>
-                    <span className={`text-[9px] font-mono px-1.5 py-0.5 rounded ${cat.bg} ${cat.color}`}>
+                    <span className={`text-[11px] px-1.5 py-0.5 rounded ${cat.bg} ${cat.color}`}>
                       {cat.label}
                     </span>
                   </div>
                   <div className="text-right">
-                    <div className="text-[9px] font-mono text-slate-600">{skill.id}</div>
+                    <div className="text-[11px] text-slate-600">{skill.id}</div>
                   </div>
                 </div>
 
                 <p className="text-[11px] text-slate-500 leading-relaxed mb-4 flex-1">{skill.description}</p>
 
                 <div className="mb-4">
-                  <div className="text-[9px] text-slate-600 font-mono uppercase tracking-wider mb-2">
+                  <div className="text-[11px] text-slate-600 font-medium mb-2">
                     Instructions ({steps.length}{expanded ? '+' : ''})
                   </div>
                   <div className="space-y-1">
                     {(expanded ? previewLines(skill.body, 12) : steps).map((step, idx) => (
-                      <div key={idx} className="flex items-center gap-2 text-[10px] text-slate-500">
-                        <div className="w-3.5 h-3.5 rounded flex items-center justify-center bg-white/[0.04] text-[8px] font-mono text-slate-600 flex-shrink-0">
+                      <div key={idx} className="flex items-center gap-2 text-[11px] text-slate-500">
+                        <div className="w-3.5 h-3.5 rounded flex items-center justify-center bg-white/[0.04] text-[11px] text-slate-600 flex-shrink-0">
                           {idx + 1}
                         </div>
                         <span className="truncate">{step}</span>
@@ -100,7 +100,7 @@ export function SkillsView() {
                     {skill.tools.map(tool => (
                       <span
                         key={tool}
-                        className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-white/[0.04] text-slate-500 border border-white/[0.05]"
+                        className="text-[11px] px-1.5 py-0.5 rounded bg-white/[0.04] text-slate-500 border border-white/[0.05]"
                       >
                         {tool}
                       </span>
@@ -109,11 +109,11 @@ export function SkillsView() {
                 )}
 
                 <div className="flex items-center justify-between pt-3 border-t border-white/[0.06]">
-                  <div className="flex items-center gap-2 text-[10px] text-slate-600 font-mono min-w-0">
+                  <div className="flex items-center gap-2 text-[11px] text-slate-600 min-w-0">
                     <FolderOpen size={9} className="flex-shrink-0" />
                     <span className="truncate" title={skill.sourcePath}>{skill.sourcePath}</span>
                   </div>
-                  <div className="flex items-center gap-1 text-[10px] text-slate-500 font-mono flex-shrink-0">
+                  <div className="flex items-center gap-1 text-[11px] text-slate-500 flex-shrink-0">
                     <BarChart2 size={9} />
                     <span>{skill.tools.length} tools</span>
                     <ArrowRight size={10} className="ml-1" />
@@ -126,7 +126,7 @@ export function SkillsView() {
       </div>
 
       {!loading && skills.length === 0 && (
-        <p className="text-xs font-mono text-slate-600 mt-4">
+        <p className="text-xs text-slate-600 mt-4">
           No skills found. Add SKILL.md files under ~/.cursor/skills or .cursor/skills in your repo.
         </p>
       )}

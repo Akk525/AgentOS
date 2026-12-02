@@ -81,12 +81,12 @@ export function InjectModal({ onClose, onSubmit }: InjectModalProps) {
               onKeyDown={handleKey}
               placeholder="What should the agent know or do differently? Be specific — the agent will read this and adjust its approach."
               rows={4}
-              className="w-full bg-white/[0.04] border border-white/[0.08] rounded-xl px-4 py-3 text-sm text-slate-200 placeholder-slate-700 outline-none focus:border-violet-500/30 focus:ring-1 focus:ring-violet-500/10 transition-all resize-none font-mono text-[12px] leading-relaxed"
+              className="w-full bg-white/[0.04] border border-white/[0.08] rounded-xl px-4 py-3 text-sm text-slate-200 placeholder-slate-700 outline-none focus:border-violet-500/30 focus:ring-1 focus:ring-violet-500/10 transition-all resize-none text-[12px] leading-relaxed"
             />
 
             {/* Suggestions */}
             <div className="mt-3">
-              <div className="flex items-center gap-1.5 text-[10px] text-slate-600 mb-2 font-mono">
+              <div className="flex items-center gap-1.5 text-[11px] text-slate-600 mb-2">
                 <Lightbulb size={10} />
                 suggestions
               </div>
@@ -106,7 +106,7 @@ export function InjectModal({ onClose, onSubmit }: InjectModalProps) {
 
           {/* Footer */}
           <div className="flex items-center justify-between px-5 pb-5">
-            <span className="text-[10px] text-slate-700 font-mono">⌘↵ to send</span>
+            <span className="text-[11px] text-slate-700">⌘↵ to send</span>
             <div className="flex items-center gap-2">
               <GlowButton variant="ghost" onClick={onClose} size="sm">Cancel</GlowButton>
               <GlowButton

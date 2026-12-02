@@ -19,7 +19,7 @@ export function DiffViewer({ file }: DiffViewerProps) {
       className="font-mono text-[12px] leading-[1.6]"
     >
       {/* File header */}
-      <div className="sticky top-0 flex items-center justify-between px-5 py-2.5 bg-[rgba(6,6,10,0.85)] backdrop-blur-sm border-b border-white/[0.05] z-10">
+      <div className="sticky top-0 flex items-center justify-between px-5 py-2.5 bg-panel/90 border-b border-white/[0.05] z-10">
         <span className="text-slate-400">{file.path}</span>
         <div className="flex items-center gap-3">
           <span className="text-emerald-500 font-semibold">+{file.additions}</span>
@@ -51,7 +51,7 @@ export function DiffViewer({ file }: DiffViewerProps) {
               >
                 {/* Marker */}
                 <div className={cn(
-                  'w-8 flex-shrink-0 flex items-center justify-center text-[10px] select-none border-l-2',
+                  'w-8 flex-shrink-0 flex items-center justify-center text-[11px] select-none border-l-2',
                   line.type === 'add' && 'text-emerald-500/70 border-emerald-500/40',
                   line.type === 'remove' && 'text-crimson-500/70 border-crimson-500/40',
                   line.type === 'context' && 'text-transparent border-transparent',

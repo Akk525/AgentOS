@@ -79,14 +79,14 @@ export function RuntimeLogPanel() {
       {/* Toolbar */}
       <div className="flex items-center gap-2 px-4 py-2.5 border-b border-white/[0.04] flex-shrink-0">
         <ScrollText size={11} className="text-slate-600" />
-        <span className="text-[10px] font-mono text-slate-600 uppercase tracking-widest flex-1">
+        <span className="text-[11px] font-mono text-slate-600 font-medium flex-1">
           Runtime logs
         </span>
-        <span className="text-[9px] font-mono text-slate-700">{filtered.length} entries</span>
+        <span className="text-[11px] font-mono text-slate-700">{filtered.length} entries</span>
         <button
           onClick={() => setShowFilters(f => !f)}
           className={cn(
-            'flex items-center gap-1 px-2 py-1 rounded text-[9px] font-mono border transition-all',
+            'flex items-center gap-1 px-2 py-1 rounded text-[11px] font-mono border transition-all',
             showFilters || hasFilters
               ? 'border-cyan-500/30 bg-cyan-500/10 text-cyan-400'
               : 'border-white/[0.06] text-slate-600 hover:text-slate-400',
@@ -98,7 +98,7 @@ export function RuntimeLogPanel() {
         <button
           onClick={() => setAutoScroll(a => !a)}
           className={cn(
-            'px-2 py-1 rounded text-[9px] font-mono border transition-all',
+            'px-2 py-1 rounded text-[11px] font-mono border transition-all',
             autoScroll
               ? 'border-emerald-500/25 bg-emerald-500/8 text-emerald-500'
               : 'border-white/[0.06] text-slate-600',
@@ -120,14 +120,14 @@ export function RuntimeLogPanel() {
           >
             <div className="px-4 py-2.5 border-b border-white/[0.04] flex gap-4">
               <div>
-                <div className="text-[9px] font-mono text-slate-700 uppercase mb-1.5">Source</div>
+                <div className="text-[11px] font-mono text-slate-700 uppercase mb-1.5">Source</div>
                 <div className="flex flex-wrap gap-1">
                   {ALL_SOURCES.map(s => (
                     <button
                       key={s}
                       onClick={() => toggleSource(s)}
                       className={cn(
-                        'px-1.5 py-0.5 rounded text-[9px] font-mono border transition-all',
+                        'px-1.5 py-0.5 rounded text-[11px] font-mono border transition-all',
                         sourceFilter.has(s)
                           ? `border-current ${sourceColor[s]} bg-current/10`
                           : 'border-white/[0.06] text-slate-700',
@@ -139,14 +139,14 @@ export function RuntimeLogPanel() {
                 </div>
               </div>
               <div>
-                <div className="text-[9px] font-mono text-slate-700 uppercase mb-1.5">Level</div>
+                <div className="text-[11px] font-mono text-slate-700 uppercase mb-1.5">Level</div>
                 <div className="flex gap-1">
                   {ALL_LEVELS.map(l => (
                     <button
                       key={l}
                       onClick={() => toggleLevel(l)}
                       className={cn(
-                        'px-1.5 py-0.5 rounded text-[9px] font-mono border transition-all',
+                        'px-1.5 py-0.5 rounded text-[11px] font-mono border transition-all',
                         levelFilter.has(l)
                           ? levelBadge[l] + ' border-current/30'
                           : 'border-white/[0.06] text-slate-700',
@@ -160,7 +160,7 @@ export function RuntimeLogPanel() {
               {hasFilters && (
                 <button
                   onClick={() => { setSourceFilter(new Set()); setLevelFilter(new Set()) }}
-                  className="flex items-center gap-1 text-[9px] font-mono text-slate-600 hover:text-slate-400 self-end mb-0.5"
+                  className="flex items-center gap-1 text-[11px] font-mono text-slate-600 hover:text-slate-400 self-end mb-0.5"
                 >
                   <X size={8} /> Clear
                 </button>
@@ -172,7 +172,7 @@ export function RuntimeLogPanel() {
 
       {/* Log entries */}
       <div
-        className="flex-1 overflow-y-auto scrollbar-thin font-mono text-[10px] leading-5"
+        className="flex-1 overflow-y-auto scrollbar-thin font-mono text-[11px] leading-5"
         onScroll={e => {
           const el = e.currentTarget
           const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 24

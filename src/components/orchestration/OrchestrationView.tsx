@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { motion } from 'framer-motion'
 import { Network, Layers, ListOrdered, Shield, Activity, GitBranch, Brain, Database } from 'lucide-react'
-import { cn } from '../../lib/utils'
 import { useOrchestrator } from '../../context/OrchestratorContext'
 import { RuntimeGraph } from './RuntimeGraph'
 import { SessionCluster } from './SessionCluster'
@@ -19,14 +18,14 @@ import { MemoryPanel } from '../memory/MemoryPanel'
 type OrchestratorTab = 'plan' | 'graph' | 'sessions' | 'queue' | 'reviews' | 'reasoning' | 'timeline' | 'memory'
 
 const TABS: { id: OrchestratorTab; label: string; icon: React.ReactNode }[] = [
-  { id: 'plan',      label: 'Plan',      icon: <GitBranch size={13} />   },
-  { id: 'graph',     label: 'Graph',     icon: <Network size={13} />     },
-  { id: 'sessions',  label: 'Sessions',  icon: <Layers size={13} />      },
-  { id: 'queue',     label: 'Queue',     icon: <ListOrdered size={13} /> },
-  { id: 'reviews',   label: 'Reviews',   icon: <Shield size={13} />      },
-  { id: 'reasoning', label: 'Reasoning', icon: <Brain size={13} />       },
-  { id: 'timeline',  label: 'Timeline',  icon: <Activity size={13} />    },
-  { id: 'memory',    label: 'Memory',    icon: <Database size={13} />    },
+  { id: 'plan',      label: 'Plan',      icon: <GitBranch size={14} />   },
+  { id: 'graph',     label: 'Graph',     icon: <Network size={14} />     },
+  { id: 'sessions',  label: 'Sessions',  icon: <Layers size={14} />      },
+  { id: 'queue',     label: 'Queue',     icon: <ListOrdered size={14} /> },
+  { id: 'reviews',   label: 'Reviews',   icon: <Shield size={14} />      },
+  { id: 'reasoning', label: 'Reasoning', icon: <Brain size={14} />       },
+  { id: 'timeline',  label: 'Timeline',  icon: <Activity size={14} />    },
+  { id: 'memory',    label: 'Memory',    icon: <Database size={14} />    },
 ]
 
 export function OrchestrationView() {
@@ -47,29 +46,22 @@ export function OrchestrationView() {
   return (
     <div className="flex flex-col h-full overflow-hidden">
       {/* Tab bar */}
-      <div className="flex items-center gap-1 px-4 py-2.5 border-b border-white/[0.05] flex-shrink-0 overflow-x-auto scrollbar-none">
-        <div className="text-[9px] font-mono text-slate-800 uppercase tracking-widest mr-3 flex-shrink-0">
-          v1.0
-        </div>
+      <div className="os-session-tabs" style={{ boxShadow: 'none' }} role="tablist" aria-label="Execution views">
         {TABS.map(t => {
           const badge = badgeFor(t.id)
           return (
             <button
               key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={tab === t.id}
+              aria-pressed={tab === t.id}
               onClick={() => setTab(t.id)}
-              className={cn(
-                'relative flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-mono transition-all flex-shrink-0',
-                tab === t.id
-                  ? 'bg-violet-500/10 text-violet-400 border border-violet-500/20'
-                  : 'text-slate-600 hover:text-slate-400 hover:bg-white/[0.04]'
-              )}
             >
-              <span className={tab === t.id ? 'text-violet-400' : 'text-slate-700'}>{t.icon}</span>
+              <span className={tab === t.id ? "os-tab-icon text-ink" : "os-tab-icon text-ink-4"}>{t.icon}</span>
               {t.label}
               {badge !== undefined && (
-                <span className="absolute -top-1 -right-1 text-[7px] font-mono min-w-[14px] h-[14px] flex items-center justify-center rounded-full bg-amber-500 text-black font-bold">
-                  {badge}
-                </span>
+                <span style={{ background: 'rgb(var(--attention) / 0.15)', color: 'rgb(var(--attention-hi))' }}>{badge}</span>
               )}
             </button>
           )
@@ -80,9 +72,9 @@ export function OrchestrationView() {
       <div className="flex-1 overflow-hidden">
         <motion.div
           key={tab}
-          initial={{ opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.15 }}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.12 }}
           className="h-full"
         >
           {tab === 'plan'      && <RuntimePlanView />}
@@ -94,8 +86,8 @@ export function OrchestrationView() {
           {tab === 'memory' && <MemoryPanel />}
           {tab === 'timeline' && (
             <div className="flex flex-col h-full">
-              <div className="flex items-center justify-between px-4 py-2 border-b border-white/[0.05] flex-shrink-0">
-                <span className="text-[10px] font-mono text-slate-600">Project event timeline</span>
+              <div className="flex items-center justify-between h-11 px-5 border-b border-white/[0.055] flex-shrink-0">
+                <span className="text-[12.5px] text-ink-3">Project event timeline</span>
                 {activeProject && (
                   <GlowButton
                     variant="secondary"

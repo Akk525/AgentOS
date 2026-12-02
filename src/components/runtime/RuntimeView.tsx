@@ -24,7 +24,7 @@ function EnvironmentBanner() {
 
   return (
     <div className={cn(
-      'flex items-center gap-2 px-4 py-2 border-b text-[10px] font-mono',
+      'flex items-center gap-2 px-4 py-2 border-b text-[11px]',
       isDesktop
         ? 'border-cyan-500/15 bg-cyan-500/5 text-cyan-600'
         : 'border-amber-500/15 bg-amber-500/5 text-amber-600/70',
@@ -75,7 +75,7 @@ export function RuntimeView({ persistenceInit, persistenceStatus }: RuntimeViewP
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
               className={cn(
-                'relative flex items-center gap-1.5 px-3 py-2 text-[11px] font-mono transition-all rounded-t-lg',
+                'relative flex items-center gap-1.5 px-3 py-2 text-[11px] transition-all rounded-t-lg',
                 isActive ? 'text-slate-200' : 'text-slate-600 hover:text-slate-400',
               )}
             >
@@ -89,7 +89,7 @@ export function RuntimeView({ persistenceInit, persistenceStatus }: RuntimeViewP
               <span className="relative z-10">{tab.icon}</span>
               <span className="relative z-10">{tab.label}</span>
               {badge !== null && (
-                <span className="relative z-10 text-[8px] font-mono px-1 rounded-full bg-amber-500/20 text-amber-500 min-w-[14px] text-center">
+                <span className="relative z-10 text-[11px] px-1 rounded-full bg-amber-500/20 text-amber-500 min-w-[14px] text-center">
                   {badge}
                 </span>
               )}

@@ -100,7 +100,7 @@ export function SettingsView() {
                   {setting.type === 'toggle' && (
                     <button
                       className={`relative w-9 h-5 rounded-full transition-all flex-shrink-0 ${
-                        setting.value ? 'bg-crimson-600' : 'bg-white/10'
+                        setting.value ? 'bg-signal' : 'bg-white/10'
                       }`}
                     >
                       <div className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-all ${
@@ -112,14 +112,14 @@ export function SettingsView() {
                   {setting.type === 'text' && (
                     <input
                       defaultValue={setting.value as string}
-                      className="w-28 bg-white/[0.04] border border-white/[0.08] rounded-lg px-2.5 py-1 text-xs text-slate-200 outline-none focus:border-white/20 transition-all font-mono text-right flex-shrink-0"
+                      className="w-28 bg-white/[0.04] border border-white/[0.08] rounded-lg px-2.5 py-1 text-xs text-slate-200 outline-none focus:border-white/20 transition-all text-right flex-shrink-0"
                     />
                   )}
 
                   {setting.type === 'select' && (
                     <select
                       defaultValue={setting.value as string}
-                      className="w-20 bg-white/[0.04] border border-white/[0.08] rounded-lg px-2 py-1 text-xs text-slate-200 outline-none focus:border-white/20 transition-all font-mono flex-shrink-0 appearance-none text-center"
+                      className="w-20 bg-white/[0.04] border border-white/[0.08] rounded-lg px-2 py-1 text-xs text-slate-200 outline-none focus:border-white/20 transition-all flex-shrink-0 appearance-none text-center"
                     >
                       {setting.options?.map(o => (
                         <option key={o} value={o}>{o}</option>

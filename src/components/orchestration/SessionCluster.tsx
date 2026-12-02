@@ -69,7 +69,7 @@ function SessionRow({ session, index }: { session: ActiveSession; index: number 
           </div>
           <div className="min-w-0">
             <div className="text-[11px] font-semibold text-slate-300">{session.agentName}</div>
-            <div className={cn('text-[8px] font-mono px-1 py-0.5 rounded w-fit', ROLE_COLORS[session.agentRole] ?? ROLE_COLORS.general)}>
+            <div className={cn('text-[11px] px-1 py-0.5 rounded w-fit', ROLE_COLORS[session.agentRole] ?? ROLE_COLORS.general)}>
               {session.agentRole}
             </div>
           </div>
@@ -77,8 +77,8 @@ function SessionRow({ session, index }: { session: ActiveSession; index: number 
 
         {/* Task info */}
         <div className="flex-1 min-w-0">
-          <div className="text-[11px] font-mono text-slate-400 truncate">{session.taskTitle}</div>
-          <div className="flex items-center gap-1.5 mt-0.5 text-[9px] font-mono text-slate-700">
+          <div className="text-[11px] text-slate-400 truncate">{session.taskTitle}</div>
+          <div className="flex items-center gap-1.5 mt-0.5 text-[11px] text-slate-700">
             <GitBranch size={7} />
             <span className="truncate max-w-[120px]">{session.branch}</span>
             <ChevronRight size={7} />
@@ -87,7 +87,7 @@ function SessionRow({ session, index }: { session: ActiveSession; index: number 
         </div>
 
         {/* Stats */}
-        <div className="flex items-center gap-4 flex-shrink-0 text-[9px] font-mono">
+        <div className="flex items-center gap-4 flex-shrink-0 text-[11px]">
           {session.testsPassed !== undefined && (
             <div className="flex items-center gap-1 text-emerald-600">
               <TestTube size={9} />
@@ -102,7 +102,7 @@ function SessionRow({ session, index }: { session: ActiveSession; index: number 
             <Clock size={9} />
             <span>{formatRelativeTime(session.startedAt)}</span>
           </div>
-          <div className={cn('px-1.5 py-0.5 rounded text-[8px] font-mono', cfg.bg, cfg.color, 'border', cfg.border)}>
+          <div className={cn('px-1.5 py-0.5 rounded text-[11px]', cfg.bg, cfg.color, 'border', cfg.border)}>
             {cfg.label}
           </div>
         </div>
@@ -110,7 +110,7 @@ function SessionRow({ session, index }: { session: ActiveSession; index: number 
 
       {/* Block reason */}
       {session.blockReason && (
-        <div className="mt-2 flex items-start gap-1.5 text-[9px] font-mono text-amber-600/80 bg-amber-500/6 border border-amber-500/15 rounded-lg px-2 py-1.5">
+        <div className="mt-2 flex items-start gap-1.5 text-[11px] text-amber-600/80 bg-amber-500/6 border border-amber-500/15 rounded-lg px-2 py-1.5">
           <AlertTriangle size={9} className="flex-shrink-0 mt-0.5" />
           <span>{session.blockReason}</span>
         </div>
@@ -126,7 +126,7 @@ function SessionRow({ session, index }: { session: ActiveSession; index: number 
               transition={{ duration: 2.4, repeat: Infinity, ease: 'linear' }}
             />
           </div>
-          <span className="text-[8px] font-mono text-slate-700 flex-shrink-0">
+          <span className="text-[11px] text-slate-700 flex-shrink-0">
             {PHASE_LABELS[session.phase] ?? session.phase}
           </span>
         </div>
@@ -145,23 +145,23 @@ export function SessionCluster() {
     <div className="flex flex-col h-full overflow-hidden">
       {/* Header stats */}
       <div className="flex items-center gap-5 px-5 py-3 border-b border-white/[0.04] flex-shrink-0">
-        <div className="flex items-center gap-1.5 text-[10px] font-mono">
+        <div className="flex items-center gap-1.5 text-[11px]">
           <span className="text-cyan-400 font-semibold">{byStatus('running')}</span>
           <span className="text-slate-700">running</span>
         </div>
-        <div className="flex items-center gap-1.5 text-[10px] font-mono">
+        <div className="flex items-center gap-1.5 text-[11px]">
           <span className="text-violet-400 font-semibold">{byStatus('reviewing') + byStatus('awaiting_review')}</span>
           <span className="text-slate-700">in review</span>
         </div>
-        <div className="flex items-center gap-1.5 text-[10px] font-mono">
+        <div className="flex items-center gap-1.5 text-[11px]">
           <span className="text-amber-400 font-semibold">{byStatus('blocked')}</span>
           <span className="text-slate-700">blocked</span>
         </div>
-        <div className="flex items-center gap-1.5 text-[10px] font-mono">
+        <div className="flex items-center gap-1.5 text-[11px]">
           <span className="text-emerald-500 font-semibold">{byStatus('completed')}</span>
           <span className="text-slate-700">done</span>
         </div>
-        <div className="ml-auto text-[10px] font-mono text-slate-700">
+        <div className="ml-auto text-[11px] text-slate-700">
           {activeSessions.length}/{runtimeLoad.maxConcurrentSessions} capacity
         </div>
       </div>

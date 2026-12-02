@@ -8,14 +8,14 @@ const riskConfig = {
     border: 'border-amber-500/30',
     bg: 'rgba(251,191,36,0.04)',
     badge: 'bg-amber-500/15 text-amber-400 border-amber-500/30',
-    glow: 'shadow-[0_0_40px_rgba(251,191,36,0.08)]',
+    glow: '',
     icon: <AlertTriangle size={16} className="text-amber-400" />,
   },
   critical: {
     border: 'border-crimson-500/40',
     bg: 'rgba(244,63,94,0.05)',
     badge: 'bg-crimson-500/15 text-crimson-400 border-crimson-500/30',
-    glow: 'shadow-[0_0_40px_rgba(244,63,94,0.12)]',
+    glow: '',
     icon: <ShieldX size={16} className="text-crimson-400" />,
   },
 }
@@ -33,7 +33,7 @@ export function PermissionEscalationModal() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-md"
+            className="fixed inset-0 z-50 bg-black/60"
           />
 
           {/* Modal */}
@@ -64,13 +64,13 @@ export function PermissionEscalationModal() {
                     Permission escalation required
                   </span>
                   <span className={cn(
-                    'text-[9px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded border',
+                    'text-[11px] font-medium px-1.5 py-0.5 rounded border',
                     riskConfig[pendingEscalation.riskLevel].badge,
                   )}>
                     {pendingEscalation.riskLevel}
                   </span>
                 </div>
-                <div className="text-[11px] font-mono text-slate-600">
+                <div className="text-[11px] text-slate-600">
                   {pendingEscalation.agentName} · {pendingEscalation.workspaceName}
                 </div>
               </div>
@@ -84,11 +84,11 @@ export function PermissionEscalationModal() {
 
             {/* Command preview */}
             <div className="px-5 py-4">
-              <div className="text-[9px] font-mono text-slate-700 uppercase tracking-widest mb-2 flex items-center gap-1.5">
+              <div className="text-[11px] text-slate-500 font-medium mb-2 flex items-center gap-1.5">
                 <Terminal size={9} />
                 Requested command
               </div>
-              <div className="px-3 py-2.5 rounded-xl bg-black/40 border border-white/[0.06] font-mono text-[12px] text-slate-300">
+              <div className="px-3 py-2.5 rounded-xl bg-black/40 border border-white/[0.06] text-[12px] text-slate-300">
                 <span className="text-slate-600 select-none">$ </span>
                 {pendingEscalation.command}
               </div>
@@ -96,7 +96,7 @@ export function PermissionEscalationModal() {
 
             {/* Risk explanation */}
             <div className="px-5 pb-4">
-              <div className="text-[9px] font-mono text-slate-700 uppercase tracking-widest mb-2">
+              <div className="text-[11px] text-slate-500 font-medium mb-2">
                 Why this is flagged
               </div>
               <p className="text-[11px] text-slate-500 leading-relaxed">
@@ -106,7 +106,7 @@ export function PermissionEscalationModal() {
 
             {/* Affected permission */}
             <div className="px-5 pb-4">
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-mono border border-white/[0.07] bg-white/[0.03] text-slate-600">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] border border-white/[0.07] bg-white/[0.03] text-slate-600">
                 <ShieldX size={9} className="text-crimson-500" />
                 <span>Requires override of:</span>
                 <span className="text-slate-400">{pendingEscalation.permissionId}</span>
@@ -120,14 +120,14 @@ export function PermissionEscalationModal() {
             <div className="px-5 py-4 flex items-center gap-3">
               <button
                 onClick={() => approveEscalation(pendingEscalation.id)}
-                className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-[11px] font-mono font-medium bg-crimson-500/15 text-crimson-300 border border-crimson-500/30 hover:bg-crimson-500/25 hover:border-crimson-500/50 transition-all"
+                className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-[11px] font-medium bg-crimson-500/15 text-crimson-300 border border-crimson-500/30 hover:bg-crimson-500/25 hover:border-crimson-500/50 transition-all"
               >
                 <CheckCircle size={11} />
                 Approve & continue
               </button>
               <button
                 onClick={() => denyEscalation(pendingEscalation.id)}
-                className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-[11px] font-mono font-medium bg-white/[0.04] text-slate-400 border border-white/[0.08] hover:bg-white/[0.07] hover:text-slate-200 transition-all"
+                className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-[11px] font-medium bg-white/[0.04] text-slate-400 border border-white/[0.08] hover:bg-white/[0.07] hover:text-slate-200 transition-all"
               >
                 <XCircle size={11} />
                 Deny
@@ -135,7 +135,7 @@ export function PermissionEscalationModal() {
             </div>
 
             {/* Warning footer */}
-            <div className="px-5 pb-3 text-[10px] font-mono text-slate-700 text-center">
+            <div className="px-5 pb-3 text-[11px] text-slate-700 text-center">
               Approval grants one-time elevated access for this operation only.
             </div>
           </motion.div>

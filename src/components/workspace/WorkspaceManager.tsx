@@ -1,8 +1,7 @@
-import { useState } from 'react'
 import { motion } from 'framer-motion'
 import { FolderGit2, Plus, RefreshCw, Activity } from 'lucide-react'
 import { WorkspaceCard } from './WorkspaceCard'
-import { mockWorkspaces } from '../../data/mockWorkspaces'
+import { useGraphWorkspaces } from '../../hooks/useGraphWorkspaces'
 import type { Workspace } from '../../types'
 
 interface WorkspaceManagerProps {
@@ -11,7 +10,7 @@ interface WorkspaceManagerProps {
 }
 
 export function WorkspaceManager({ onMountWorkspace, onSpawnSession }: WorkspaceManagerProps) {
-  const [workspaces] = useState<Workspace[]>(mockWorkspaces)
+  const { workspaces } = useGraphWorkspaces()
 
   const activeCount = workspaces.filter(ws => ws.activeSessions > 0).length
   const healthyCount = workspaces.filter(ws => ws.healthStatus === 'healthy').length
@@ -31,13 +30,13 @@ export function WorkspaceManager({ onMountWorkspace, onSpawnSession }: Workspace
             <h1 className="text-[14px] font-semibold text-slate-200 tracking-tight">Workspaces</h1>
           </div>
           <div className="flex items-center gap-2">
-            <button className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[10px] font-mono text-slate-600 hover:text-slate-400 hover:bg-white/[0.04] border border-white/[0.05] transition-all">
+            <button className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] text-slate-600 hover:text-slate-400 hover:bg-white/[0.04] border border-white/[0.05] transition-all">
               <RefreshCw size={9} />
               Refresh
             </button>
             <button
               onClick={onMountWorkspace}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[10px] font-mono bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 hover:border-cyan-500/35 transition-all"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 hover:border-cyan-500/35 transition-all"
             >
               <Plus size={10} />
               Mount workspace
@@ -52,7 +51,7 @@ export function WorkspaceManager({ onMountWorkspace, onSpawnSession }: Workspace
           <StatPill label="healthy" value={healthyCount} accent="emerald" />
           <div className="h-3 w-px bg-white/[0.06]" />
           <StatPill label="worktrees" value={totalWorktrees} />
-          <div className="flex items-center gap-1 text-[9px] font-mono text-slate-700">
+          <div className="flex items-center gap-1 text-[11px] text-slate-700">
             <Activity size={8} className={activeWorktrees > 0 ? 'text-cyan-600' : ''} />
             <span className={activeWorktrees > 0 ? 'text-cyan-600' : ''}>
               {activeWorktrees} running
@@ -114,7 +113,7 @@ function StatPill({
       : 'text-slate-400'
 
   return (
-    <div className="flex items-center gap-1 text-[9px] font-mono">
+    <div className="flex items-center gap-1 text-[11px] ">
       <span className={valueColor}>{value}</span>
       <span className="text-slate-700">{label}</span>
     </div>
@@ -126,8 +125,8 @@ function EmptyState() {
     <div className="flex flex-col items-center justify-center h-48 gap-3 text-center">
       <FolderGit2 size={22} className="text-slate-800" />
       <div>
-        <p className="text-[11px] text-slate-600 font-mono">No workspaces connected</p>
-        <p className="text-[10px] text-slate-700 mt-0.5">Add a repository to get started</p>
+        <p className="text-[11px] text-slate-600 ">No workspaces connected</p>
+        <p className="text-[11px] text-slate-700 mt-0.5">Add a repository to get started</p>
       </div>
     </div>
   )

@@ -5,7 +5,7 @@ import type {
 } from '../types'
 import { getLocalStore } from './store'
 import { orchestratorEventToAppendInput, storedEventToOrchestrator } from './eventProjection'
-import { graphToActiveSessions, graphToReviewSessions, graphToSessionDependencies } from './orchestrationProjection'
+import { graphToActiveSessions, graphToReviewSessions, graphToSessionDependencies, graphNodesToBlockers } from './orchestrationProjection'
 import { taskGraphEngine } from './taskGraphEngine'
 
 export interface OrchestratorState {
@@ -112,6 +112,7 @@ class OrchestratorRuntime {
         const activeSessions = graphToActiveSessions(nodes, project)
         const dependencies = graphToSessionDependencies(nodes, edges)
         const reviewSessions = graphToReviewSessions(nodes)
+        const blockers = graphNodesToBlockers(nodes)
         const readyIds = graphState.readyNodeIds
         const runningCount = activeSessions.filter(
           s => s.status === 'running' || s.status === 'reviewing' || s.status === 'planning',
@@ -122,6 +123,7 @@ class OrchestratorRuntime {
           activeSessions,
           dependencies,
           reviewSessions,
+          blockers,
           runtimeQueue: readyIds.map((nodeId, index) => {
             const n = nodes.find(node => node.id === nodeId)
             const meta = (n?.metadata ?? {}) as Record<string, unknown>
@@ -156,6 +158,7 @@ class OrchestratorRuntime {
           activeSessions: [],
           dependencies: [],
           reviewSessions: [],
+          blockers: [],
           runtimeQueue: [],
           runtimeLoad: { ...defaultRuntimeLoad },
         })

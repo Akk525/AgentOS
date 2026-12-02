@@ -44,23 +44,23 @@ function ReasoningCard({ entry, index }: { entry: RuntimeReasoning; index: numbe
       {/* Body */}
       <div className="flex-1 px-3 py-3">
         <div className="flex items-center gap-2 mb-1.5">
-          <span className={cn('flex items-center gap-1 text-[8px] font-mono px-1.5 py-0.5 rounded border', sev.badge)}>
+          <span className={cn('flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded border', sev.badge)}>
             {decision.icon}
             <span className="uppercase tracking-wide">{decision.label}</span>
           </span>
 
           {entry.affectedAgentName && (
-            <span className="text-[9px] font-mono text-slate-500">
+            <span className="text-[11px] text-slate-500">
               → <span className="text-slate-400 font-semibold">{entry.affectedAgentName}</span>
             </span>
           )}
 
-          <span className="ml-auto text-[8px] font-mono text-slate-700 flex-shrink-0">
+          <span className="ml-auto text-[11px] text-slate-700 flex-shrink-0">
             {formatRelativeTime(entry.timestamp)}
           </span>
         </div>
 
-        <p className="text-[10px] font-mono text-slate-500 leading-relaxed">
+        <p className="text-[11px] text-slate-500 leading-relaxed">
           {entry.explanation}
         </p>
       </div>
@@ -85,21 +85,21 @@ export function RuntimeReasoningPanel() {
       {/* Header */}
       <div className="px-5 py-3 border-b border-white/[0.04] flex-shrink-0 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="text-[9px] font-mono text-slate-700 uppercase tracking-widest">
+          <div className="text-[11px] text-slate-500 font-medium">
             Orchestration reasoning
           </div>
           {counts.critical > 0 && (
-            <span className="text-[8px] font-mono px-1.5 py-0.5 rounded-full bg-crimson-500/12 text-crimson-400 border border-crimson-500/20">
+            <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-crimson-500/12 text-crimson-400 border border-crimson-500/20">
               {counts.critical} critical
             </span>
           )}
           {counts.warning > 0 && (
-            <span className="text-[8px] font-mono px-1.5 py-0.5 rounded-full bg-amber-500/12 text-amber-500 border border-amber-500/20">
+            <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-amber-500/12 text-amber-500 border border-amber-500/20">
               {counts.warning} warnings
             </span>
           )}
         </div>
-        <div className="flex items-center gap-1.5 text-[9px] font-mono text-slate-700">
+        <div className="flex items-center gap-1.5 text-[11px] text-slate-700">
           <ArrowRightLeft size={9} />
           {sorted.length} decisions
         </div>
@@ -107,7 +107,7 @@ export function RuntimeReasoningPanel() {
 
       {/* Explanation note */}
       <div className="px-5 py-2 border-b border-white/[0.03] flex-shrink-0">
-        <p className="text-[9px] font-mono text-slate-800 leading-relaxed">
+        <p className="text-[11px] text-slate-800 leading-relaxed">
           Every orchestration decision is logged here — assignments, blockers, provider routing, escalations.
         </p>
       </div>
@@ -115,7 +115,7 @@ export function RuntimeReasoningPanel() {
       {/* Cards */}
       <div className="flex-1 overflow-y-auto scrollbar-thin p-4 space-y-2">
         {sorted.length === 0 ? (
-          <div className="flex items-center justify-center h-32 text-[11px] font-mono text-slate-700">
+          <div className="flex items-center justify-center h-32 text-[11px] text-slate-700">
             No decisions logged yet
           </div>
         ) : (

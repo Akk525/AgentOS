@@ -1,7 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
-import { Circle, ChevronRight, Target } from 'lucide-react'
-import { cn } from '../../lib/utils'
+import { useEffect, useRef, useState } from 'react'
+import { ArrowRight, LoaderCircle, X } from 'lucide-react'
 import { planFromGoal } from '../../runtime/mockPlanner'
 import { recallContext } from '../../runtime/memory/recallContext'
 import { orchestratorRuntime } from '../../runtime/orchestratorRuntime'
@@ -23,16 +21,16 @@ const GOVERNANCE_OPTIONS: { value: GovernanceMode; label: string; hint: string }
 ]
 
 const PROVIDER_OPTIONS = [
-  { id: 'ollama', label: 'Ollama (local)', glyph: '🦙' },
-  { id: 'anthropic', label: 'Anthropic', glyph: '◆' },
-  { id: 'openai', label: 'OpenAI', glyph: '⬡' },
+  { id: 'ollama', label: 'Ollama (local)' },
+  { id: 'anthropic', label: 'Anthropic' },
+  { id: 'openai', label: 'OpenAI' },
 ] as const
 
-const PLANNING_PHASES: { phase: PlanningPhase; label: string }[] = [
-  { phase: 'calling_provider', label: '→ calling LLM provider' },
-  { phase: 'parsing_plan', label: '→ parsing plan structure' },
-  { phase: 'writing_graph', label: '→ writing task graph' },
-]
+const phaseLabels: Record<PlanningPhase, string> = {
+  calling_provider: 'Contacting provider',
+  parsing_plan: 'Checking the plan',
+  writing_graph: 'Creating task cards',
+}
 
 function providerHint(providerId: string, health: ProviderHealth | null): string | null {
   if (!health) return null
@@ -62,43 +60,53 @@ function formatInferenceError(err: unknown, providerId: string): string {
 
 interface GoalEntryOverlayProps {
   onComplete: () => void
+  onClose?: () => void
 }
 
-export function GoalEntryOverlay({ onComplete }: GoalEntryOverlayProps) {
+export function GoalEntryOverlay({ onComplete, onClose }: GoalEntryOverlayProps) {
+  const dialogRef = useRef<HTMLDialogElement>(null)
   const [goalText, setGoalText] = useState('')
   const [governanceMode, setGovernanceMode] = useState<GovernanceMode>('assisted')
   const [providerId, setProviderId] = useState('ollama')
   const [modelId, setModelId] = useState(PROVIDER_DEFAULT_MODELS.ollama)
   const [availableModels, setAvailableModels] = useState<string[]>([])
   const [providerHealth, setProviderHealth] = useState<ProviderHealth | null>(null)
-  const [checkingProvider, setCheckingProvider] = useState(false)
+  const [checkingProvider, setCheckingProvider] = useState(true)
   const [overlayState, setOverlayState] = useState<OverlayState>('idle')
   const [errorMessage, setErrorMessage] = useState('')
   const [planningPhase, setPlanningPhase] = useState<PlanningPhase | null>(null)
-  const [planningDone, setPlanningDone] = useState(false)
-
-  const refreshProvider = useCallback(async (id: string) => {
-    setCheckingProvider(true)
-    try {
-      const bridge = providerRegistry.get(id)
-      if (!bridge) {
-        setProviderHealth(null)
-        setAvailableModels([])
-        return
-      }
-      const [health, models] = await Promise.all([bridge.ping(), bridge.getModels()])
-      setProviderHealth(health)
-      const modelList = models.length > 0 ? models : [PROVIDER_DEFAULT_MODELS[id] ?? 'default']
-      setAvailableModels(modelList)
-      setModelId(prev => (modelList.includes(prev) ? prev : modelList[0]))
-    } finally {
-      setCheckingProvider(false)
-    }
-  }, [])
 
   useEffect(() => {
-    void refreshProvider(providerId)
-  }, [providerId, refreshProvider])
+    const bridge = providerRegistry.get(providerId)
+    if (!bridge) return
+    let cancelled = false
+
+    void Promise.all([bridge.ping(), bridge.getModels()]).then(([health, models]) => {
+      if (cancelled) return
+      const modelList = models.length ? models : [PROVIDER_DEFAULT_MODELS[providerId] ?? 'default']
+      setProviderHealth(health)
+      setAvailableModels(modelList)
+      setModelId(previous => modelList.includes(previous) ? previous : modelList[0])
+    }).catch(() => {
+      if (!cancelled) {
+        setProviderHealth({
+   providerId,
+          name: bridge.name,
+          state: 'unreachable',
+          endpoint: '',
+          apiKeyPresent: false,
+          discoveredModels: [],
+          latencyMs: null,
+          lastPingedAt: new Date().toISOString(),
+          errorMessage: 'Could not check provider availability.',
+        })
+      }
+    }).finally(() => {
+      if (!cancelled) setCheckingProvider(false)
+    })
+
+    return () => { cancelled = true }
+  }, [providerId])
 
   const providerUnavailable = providerHealth !== null &&
     providerHealth.state !== 'connected' &&
@@ -108,12 +116,11 @@ export function GoalEntryOverlay({ onComplete }: GoalEntryOverlayProps) {
 
   async function handleSubmit() {
     const trimmed = goalText.trim()
-    if (!trimmed || overlayState === 'planning' || providerUnavailable) return
+    if (!trimmed || overlayState === 'planning' || providerUnavailable || checkingProvider) return
 
     setOverlayState('planning')
     setErrorMessage('')
     setPlanningPhase(null)
-    setPlanningDone(false)
 
     try {
       let recalledMemory: string | undefined
@@ -136,7 +143,6 @@ export function GoalEntryOverlay({ onComplete }: GoalEntryOverlayProps) {
         onPhase: phase => setPlanningPhase(phase),
         recalledMemory,
       })
-      setPlanningDone(true)
       await orchestratorRuntime.refreshFromStore()
       onComplete()
     } catch (err) {
@@ -145,185 +151,79 @@ export function GoalEntryOverlay({ onComplete }: GoalEntryOverlayProps) {
     }
   }
 
-  const phaseIndex = planningPhase
-    ? PLANNING_PHASES.findIndex(p => p.phase === planningPhase)
-    : -1
+  useEffect(() => {
+    const dialog = dialogRef.current
+    dialog?.showModal()
+    return () => dialog?.close()
+  }, [])
+
+  const planning = overlayState === 'planning'
+  const modelOptions = availableModels.length > 0 ? availableModels : [modelId]
 
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 0.3 }}
-      className="fixed inset-0 z-[250] flex items-center justify-center"
-      style={{ background: 'rgba(6,6,10,0.96)', backdropFilter: 'blur(16px)' }}
-    >
-      <AnimatePresence mode="wait">
-        {overlayState === 'planning' ? (
-          <motion.div
-            key="planning"
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            className="flex flex-col items-center max-w-md w-full px-8"
-          >
-            <div className="w-12 h-12 rounded-xl bg-violet-500/15 border border-violet-500/25 flex items-center justify-center mb-6">
-              <Target size={22} className="text-violet-300" />
-            </div>
-            <div className="text-[10px] font-mono text-violet-400 uppercase tracking-widest mb-2">
-              Planner active
-            </div>
-            <h2 className="text-lg font-semibold text-white mb-6 text-center">
-              Lyra is decomposing your goal…
-            </h2>
-            <div className="font-mono text-[11px] space-y-1.5 text-left w-full max-w-xs">
-              {PLANNING_PHASES.map((item, i) => (
-                <motion.div
-                  key={item.phase}
-                  initial={{ opacity: 0, x: -4 }}
-                  animate={{
-                    opacity: i <= phaseIndex || planningDone ? 1 : 0.2,
-                    x: 0,
-                  }}
-                  className="leading-relaxed text-slate-500"
-                >
-                  {item.label}
-                </motion.div>
-              ))}
-              {planningDone && (
-                <motion.div
-                  initial={{ opacity: 0, x: -4 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  className="leading-relaxed text-emerald-400"
-                >
-                  ✓ plan ready
-                </motion.div>
-              )}
-            </div>
-          </motion.div>
-        ) : (
-          <motion.div
-            key="form"
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -12 }}
-            className="flex flex-col items-center max-w-lg w-full px-8"
-          >
-            <div className="w-14 h-14 rounded-2xl bg-crimson-600 flex items-center justify-center shadow-[0_0_48px_rgba(244,63,94,0.35)] mb-5">
-              <Circle size={24} className="text-white fill-white" />
-            </div>
-
-            <div className="text-[10px] font-mono text-slate-600 uppercase tracking-widest mb-2">
-              New project
-            </div>
-            <h1 className="text-xl font-semibold text-white mb-2 text-center">
-              Describe what you want built
-            </h1>
-            <p className="text-[12px] text-slate-500 font-mono text-center mb-6 max-w-sm leading-relaxed">
-              AgentOS will call your chosen LLM to generate a task graph with epics, tasks, and acceptance criteria.
-            </p>
-
-            <div className="w-full space-y-4">
-              <textarea
-                value={goalText}
-                onChange={e => setGoalText(e.target.value)}
-                placeholder="e.g. Build a REST API for task management with auth and tests…"
-                rows={5}
-                className="w-full rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 py-3 text-[13px] text-slate-200 placeholder:text-slate-600 font-mono resize-none focus:outline-none focus:border-crimson-500/40 focus:ring-1 focus:ring-crimson-500/20"
-                autoFocus
-              />
-
-              <div>
-                <label className="text-[10px] font-mono text-slate-600 uppercase tracking-wider mb-2 block">
-                  Provider
-                </label>
-                <div className="grid grid-cols-3 gap-2">
-                  {PROVIDER_OPTIONS.map(p => (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => {
-                        setProviderId(p.id)
-                        setModelId(PROVIDER_DEFAULT_MODELS[p.id] ?? '')
-                      }}
-                      className={cn(
-                        'rounded-lg border px-2 py-2 text-[10px] font-mono transition-colors',
-                        providerId === p.id
-                          ? 'border-violet-500/40 bg-violet-500/10 text-violet-200'
-                          : 'border-white/[0.08] bg-white/[0.02] text-slate-500 hover:border-white/[0.12]',
-                      )}
-                    >
-                      <span className="mr-1">{p.glyph}</span>
-                      {p.label.split(' ')[0]}
-                    </button>
-                  ))}
-                </div>
-                {checkingProvider && (
-                  <p className="text-[10px] font-mono text-slate-600 mt-2">Checking provider…</p>
-                )}
-                {!checkingProvider && hint && (
-                  <p className="text-[10px] font-mono text-amber-400/90 mt-2">{hint}</p>
-                )}
-              </div>
-
-              <div className="flex items-center gap-3">
-                <label className="text-[10px] font-mono text-slate-600 uppercase tracking-wider shrink-0 w-16">
-                  Model
-                </label>
-                <select
-                  value={modelId}
-                  onChange={e => setModelId(e.target.value)}
-                  className="flex-1 rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-[11px] font-mono text-slate-300 focus:outline-none focus:border-violet-500/30"
-                >
-                  {availableModels.map(m => (
-                    <option key={m} value={m} className="bg-[#0c0c12]">
-                      {m}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="flex items-center gap-3">
-                <label className="text-[10px] font-mono text-slate-600 uppercase tracking-wider shrink-0">
-                  Governance
-                </label>
-                <select
-                  value={governanceMode}
-                  onChange={e => setGovernanceMode(e.target.value as GovernanceMode)}
-                  className="flex-1 rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-[11px] font-mono text-slate-300 focus:outline-none focus:border-violet-500/30"
-                >
-                  {GOVERNANCE_OPTIONS.map(opt => (
-                    <option key={opt.value} value={opt.value} className="bg-[#0c0c12]">
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <p className="text-[10px] font-mono text-slate-600 -mt-2">
-                {GOVERNANCE_OPTIONS.find(o => o.value === governanceMode)?.hint}
-              </p>
-
-              {overlayState === 'error' && errorMessage && (
-                <p className="text-[11px] font-mono text-crimson-400">{errorMessage}</p>
-              )}
-
-              <button
-                onClick={() => void handleSubmit()}
-                disabled={!goalText.trim() || providerUnavailable || checkingProvider}
-                className={cn(
-                  'w-full flex items-center justify-center gap-2 text-[12px] font-mono px-5 py-3 rounded-xl transition-colors',
-                  goalText.trim() && !providerUnavailable && !checkingProvider
-                    ? 'bg-crimson-600 text-white hover:bg-crimson-500 shadow-[0_0_20px_rgba(244,63,94,0.3)]'
-                    : 'bg-white/[0.04] text-slate-600 cursor-not-allowed',
-                )}
-              >
-                Create plan
-                <ChevronRight size={14} />
-              </button>
-            </div>
-          </motion.div>
+    <dialog ref={dialogRef} className="os-dialog" aria-labelledby="goal-entry-title"
+      onCancel={event => {
+        event.preventDefault()
+        if (!planning) onClose?.()
+      }}>
+      <header className="os-dialog-header">
+        <div>
+          <h2 id="goal-entry-title">New goal</h2>
+          <p>Describe the outcome you want. The planner will break it into tasks.</p>
+        </div>
+        {onClose && (
+          <button type="button" className="os-icon-button" onClick={onClose} disabled={planning} aria-label="Close new goal">
+            <X size={17} />
+          </button>
         )}
-      </AnimatePresence>
-    </motion.div>
+      </header>
+      <form onSubmit={event => { event.preventDefault(); void handleSubmit() }} aria-busy={planning}>
+        <fieldset className="os-dialog-fields" disabled={planning}>
+          <label>
+            Goal
+            <textarea autoFocus value={goalText} onChange={event => setGoalText(event.target.value)}
+              rows={4} placeholder="Add CSV export to the reports page, with tests for large datasets." />
+          </label>
+          <div className="os-dialog-row">
+            <label>
+              Provider
+              <select value={providerId} onChange={event => {
+   setCheckingProvider(true)
+                setProviderId(event.target.value)
+                setAvailableModels([])
+   setProviderHealth(null)
+                setModelId(PROVIDER_DEFAULT_MODELS[event.target.value] ?? '')
+              }}>
+                {PROVIDER_OPTIONS.map(provider => <option key={provider.id} value={provider.id}>{provider.label}</option>)}
+              </select>
+            </label>
+            <label>
+              Model
+              <select value={modelId} onChange={event => setModelId(event.target.value)}>
+                {modelOptions.map(model => <option key={model} value={model}>{model}</option>)}
+              </select>
+            </label>
+          </div>
+          {(checkingProvider || hint) && <p className="os-dialog-provider" role="status">{checkingProvider ? 'Checking provider…' : hint}</p>}
+          <label>
+            Governance
+            <select value={governanceMode} onChange={event => setGovernanceMode(event.target.value as GovernanceMode)}>
+              {GOVERNANCE_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+            </select>
+            <span>{GOVERNANCE_OPTIONS.find(option => option.value === governanceMode)?.hint}</span>
+          </label>
+        </fieldset>
+        {overlayState === 'error' && <p className="os-dialog-error" role="alert">{errorMessage}</p>}
+        <footer className="os-dialog-footer">
+          {onClose && <button type="button" className="os-button os-button-secondary" disabled={planning} onClick={onClose}>Cancel</button>}
+          <button type="submit" className="os-button os-button-primary"
+            disabled={planning || !goalText.trim() || providerUnavailable || checkingProvider}>
+            {planning ? (
+              <><LoaderCircle size={15} className="os-spinner" />{planningPhase ? phaseLabels[planningPhase] : 'Creating plan'}…</>
+            ) : <>Create plan <ArrowRight size={15} /></>}
+          </button>
+        </footer>
+      </form>
+    </dialog>
   )
 }

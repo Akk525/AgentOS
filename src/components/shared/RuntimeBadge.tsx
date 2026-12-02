@@ -25,7 +25,7 @@ export function RuntimeBadge({ startSeconds, running = false, className }: Runti
   }, [running, startSeconds])
 
   return (
-    <div className={cn('flex items-center gap-1.5 font-mono', className)}>
+    <div className={cn('flex items-center gap-1.5', className)}>
       {running && (
         <motion.div
           className="w-1.5 h-1.5 rounded-full bg-cyan-400"

@@ -1,4 +1,3 @@
-import { mockAgents } from '../data/mockAgents'
 import type { Agent, Task } from '../types'
 
 const GRAPH_ROLE_MAP: Record<string, Agent['role']> = {
@@ -24,11 +23,6 @@ function formatRoleName(role: string): string {
 }
 
 export function getTaskAgentDisplay(task: Task): { role: Agent['role']; name: string; status: Agent['status'] } {
-  const mock = mockAgents.find(a => a.id === task.assignedAgentId)
-  if (mock) {
-    return { role: mock.role, name: mock.name, status: mock.status }
-  }
-
   const role = mapGraphRoleToAgentRole(task.assignedRole ?? 'general')
   const name = task.assignedAgentName ?? formatRoleName(task.assignedRole ?? 'agent')
   const status: Agent['status'] =
@@ -37,4 +31,9 @@ export function getTaskAgentDisplay(task: Task): { role: Agent['role']; name: st
     : 'idle'
 
   return { role, name, status }
+}
+
+export function formatAgentId(agentId: string): string {
+  const role = agentId.replace(/^agent-/, '')
+  return formatRoleName(role)
 }

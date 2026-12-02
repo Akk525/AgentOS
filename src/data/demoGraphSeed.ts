@@ -1,4 +1,4 @@
-import { mockRuntimePlans, mockSubtasks } from './mockPlanning'
+import { DEMO_PLAN, DEMO_SUBTASKS } from './demoGraphSeedData'
 import { getLocalStore } from '../runtime/store'
 import type { GraphNode } from '../types/graph'
 
@@ -12,11 +12,11 @@ export async function seedDemoGraphIfEmpty(): Promise<string | null> {
     if (graph && graph.nodes.length > 0) return first.id
   }
 
-  const plan = mockRuntimePlans[0]
+  const plan = DEMO_PLAN
   const project = await store.createProject({
     title: plan.title,
     goalText: plan.description,
-    governanceMode: 'assisted',
+    governanceMode: 'manual',
   })
 
   await store.upsertNode({
@@ -30,7 +30,6 @@ export async function seedDemoGraphIfEmpty(): Promise<string | null> {
       plannerSessionId: plan.plannerSessionId,
       plannerName: plan.plannerName,
       workspaceName: plan.workspaceName,
-      reasoning: plan.reasoning,
     },
   })
 
@@ -45,7 +44,7 @@ export async function seedDemoGraphIfEmpty(): Promise<string | null> {
     },
   })
 
-  for (const st of mockSubtasks) {
+  for (const st of DEMO_SUBTASKS) {
     const status = mapSubtaskStatus(st.status)
     await store.upsertNode({
       id: st.id,
@@ -53,6 +52,8 @@ export async function seedDemoGraphIfEmpty(): Promise<string | null> {
       type: 'task',
       parentId: 'epic-001',
       title: st.title,
+      description: st.description,
+      acceptanceCriteria: st.acceptanceCriteria,
       status,
       assignedRole: st.role,
       assignedSessionId: st.assignedSessionId ?? null,
@@ -63,7 +64,7 @@ export async function seedDemoGraphIfEmpty(): Promise<string | null> {
         patchVersion: st.patchVersion,
         testsPassed: st.testsPassed,
         assignedAgentId: `agent-${st.role}`,
-        repo: 'boilerbyte',
+        repo: plan.workspaceName,
       },
     })
 

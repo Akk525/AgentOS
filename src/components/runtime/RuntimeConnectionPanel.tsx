@@ -46,9 +46,9 @@ function StatusRow({
           <XCircle size={11} className="text-crimson-500" />
         )}
       </div>
-      <span className="text-[11px] font-mono text-slate-500 flex-1">{label}</span>
+      <span className="text-[11px] text-slate-500 flex-1">{label}</span>
       {detail && (
-        <span className="text-[10px] font-mono text-slate-700">{detail}</span>
+        <span className="text-[11px] text-slate-700">{detail}</span>
       )}
     </div>
   )
@@ -61,8 +61,8 @@ function MetricBar({ label, value, max, unit, color }: {
   return (
     <div>
       <div className="flex items-center justify-between mb-1">
-        <span className="text-[10px] font-mono text-slate-600">{label}</span>
-        <span className="text-[10px] font-mono text-slate-500">
+        <span className="text-[11px] text-slate-600">{label}</span>
+        <span className="text-[11px] text-slate-500">
           {typeof value === 'number' ? value.toFixed(value < 10 ? 1 : 0) : value}{unit}
         </span>
       </div>
@@ -104,11 +104,11 @@ export function RuntimeConnectionPanel() {
           <div className="px-4 py-3 border-b border-white/[0.04] flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Cpu size={12} className="text-slate-600" />
-              <span className="text-[10px] font-mono text-slate-600 uppercase tracking-widest">Runtime Daemon</span>
+              <span className="text-[11px] text-slate-600 font-medium">Runtime Daemon</span>
             </div>
             <div className="flex items-center gap-2">
               <div className={cn(
-                'flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[9px] font-mono border',
+                'flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] border',
                 isReconnecting
                   ? 'border-amber-500/30 bg-amber-500/10 text-amber-400'
                   : isConnected
@@ -130,18 +130,18 @@ export function RuntimeConnectionPanel() {
 
           <div className="px-4 py-3 grid grid-cols-3 gap-4">
             <div>
-              <div className="text-[9px] font-mono text-slate-700 mb-1">Version</div>
-              <div className="text-[11px] font-mono text-slate-400">{daemonState?.version ?? '—'}</div>
+              <div className="text-[11px] text-slate-700 mb-1">Version</div>
+              <div className="text-[11px] text-slate-400">{daemonState?.version ?? '—'}</div>
             </div>
             <div>
-              <div className="text-[9px] font-mono text-slate-700 mb-1">Uptime</div>
-              <div className="text-[11px] font-mono text-slate-400">
+              <div className="text-[11px] text-slate-700 mb-1">Uptime</div>
+              <div className="text-[11px] text-slate-400">
                 {daemonState ? formatUptime(daemonState.uptimeSeconds) : '—'}
               </div>
             </div>
             <div>
-              <div className="text-[9px] font-mono text-slate-700 mb-1">Events/s</div>
-              <div className="text-[11px] font-mono text-cyan-500">
+              <div className="text-[11px] text-slate-700 mb-1">Events/s</div>
+              <div className="text-[11px] text-cyan-500">
                 {daemonState?.eventThroughput.toFixed(1) ?? '—'}
               </div>
             </div>
@@ -173,7 +173,7 @@ export function RuntimeConnectionPanel() {
           <div className="px-4 py-3 border-b border-white/[0.04]">
             <div className="flex items-center gap-2">
               <Activity size={11} className="text-slate-600" />
-              <span className="text-[10px] font-mono text-slate-600 uppercase tracking-widest">System Surfaces</span>
+              <span className="text-[11px] text-slate-600 font-medium">System Surfaces</span>
             </div>
           </div>
           <div className="px-4 py-2 divide-y divide-white/[0.03]">
@@ -209,7 +209,7 @@ export function RuntimeConnectionPanel() {
           <div className="px-4 py-3 border-b border-white/[0.04]">
             <div className="flex items-center gap-2">
               <Globe size={11} className="text-slate-600" />
-              <span className="text-[10px] font-mono text-slate-600 uppercase tracking-widest">Provider Connections</span>
+              <span className="text-[11px] text-slate-600 font-medium">Provider Connections</span>
             </div>
           </div>
           <div className="px-4 py-2 divide-y divide-white/[0.03]">
@@ -232,26 +232,26 @@ export function RuntimeConnectionPanel() {
           <div className="px-4 py-3 border-b border-white/[0.04]">
             <div className="flex items-center gap-2">
               <Wifi size={11} className="text-slate-600" />
-              <span className="text-[10px] font-mono text-slate-600 uppercase tracking-widest">IPC Connection</span>
+              <span className="text-[11px] text-slate-600 font-medium">IPC Connection</span>
             </div>
           </div>
           <div className="px-4 py-3 grid grid-cols-3 gap-4">
             <div>
-              <div className="text-[9px] font-mono text-slate-700 mb-1">Latency</div>
-              <div className="text-[11px] font-mono text-slate-400">{diagnostics.latencyMs}ms</div>
+              <div className="text-[11px] text-slate-700 mb-1">Latency</div>
+              <div className="text-[11px] text-slate-400">{diagnostics.latencyMs}ms</div>
             </div>
             <div>
-              <div className="text-[9px] font-mono text-slate-700 mb-1">Quality</div>
+              <div className="text-[11px] text-slate-700 mb-1">Quality</div>
               <div className={cn(
-                'text-[11px] font-mono',
+                'text-[11px]',
                 diagnostics.quality === 'excellent' ? 'text-emerald-400' :
                 diagnostics.quality === 'good' ? 'text-cyan-400' :
                 diagnostics.quality === 'degraded' ? 'text-amber-400' : 'text-crimson-400',
               )}>{diagnostics.quality}</div>
             </div>
             <div>
-              <div className="text-[9px] font-mono text-slate-700 mb-1">Drop rate</div>
-              <div className="text-[11px] font-mono text-slate-400">{(diagnostics.dropRate * 100).toFixed(1)}%</div>
+              <div className="text-[11px] text-slate-700 mb-1">Drop rate</div>
+              <div className="text-[11px] text-slate-400">{(diagnostics.dropRate * 100).toFixed(1)}%</div>
             </div>
           </div>
         </div>
@@ -261,33 +261,33 @@ export function RuntimeConnectionPanel() {
           <div className="px-4 py-3 border-b border-white/[0.04]">
             <div className="flex items-center gap-2">
               <TerminalSquare size={11} className="text-slate-600" />
-              <span className="text-[10px] font-mono text-slate-600 uppercase tracking-widest">Runtime Controls</span>
+              <span className="text-[11px] text-slate-600 font-medium">Runtime Controls</span>
             </div>
           </div>
           <div className="px-4 py-3 flex flex-wrap gap-2">
             <button
               onClick={handleRestart}
               disabled={restarting}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-mono text-slate-500 hover:text-slate-300 border border-white/[0.07] hover:border-white/[0.12] bg-white/[0.02] hover:bg-white/[0.05] transition-all disabled:opacity-40"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] text-slate-500 hover:text-slate-300 border border-white/[0.07] hover:border-white/[0.12] bg-white/[0.02] hover:bg-white/[0.05] transition-all disabled:opacity-40"
             >
               <RefreshCw size={9} className={restarting ? 'animate-spin' : ''} />
               {restarting ? 'Restarting...' : 'Restart daemon'}
             </button>
             <button
               onClick={simulateEscalation}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-mono text-amber-600 hover:text-amber-400 border border-amber-500/20 hover:border-amber-500/35 bg-amber-500/5 hover:bg-amber-500/10 transition-all"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] text-amber-600 hover:text-amber-400 border border-amber-500/20 hover:border-amber-500/35 bg-amber-500/5 hover:bg-amber-500/10 transition-all"
             >
               <AlertTriangle size={9} />
               Simulate escalation
             </button>
             <button
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-mono text-slate-500 hover:text-slate-300 border border-white/[0.07] hover:border-white/[0.12] bg-white/[0.02] hover:bg-white/[0.05] transition-all"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] text-slate-500 hover:text-slate-300 border border-white/[0.07] hover:border-white/[0.12] bg-white/[0.02] hover:bg-white/[0.05] transition-all"
             >
               <Box size={9} />
               Clear runtime cache
             </button>
             <button
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-mono text-slate-500 hover:text-slate-300 border border-white/[0.07] hover:border-white/[0.12] bg-white/[0.02] hover:bg-white/[0.05] transition-all"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] text-slate-500 hover:text-slate-300 border border-white/[0.07] hover:border-white/[0.12] bg-white/[0.02] hover:bg-white/[0.05] transition-all"
             >
               <Zap size={9} />
               Run diagnostics
@@ -323,13 +323,13 @@ export function DaemonStatusWidget() {
           transition={{ duration: 2, repeat: Infinity }}
         />
         <span className={cn(
-          'text-[9px] font-mono',
+          'text-[11px]',
           isConnecting ? 'text-amber-600' : isConnected ? 'text-emerald-600' : 'text-crimson-600',
         )}>
           {isConnecting ? 'connecting' : daemonState?.status ?? 'unknown'}
         </span>
         {daemonState && (
-          <span className="text-[9px] font-mono text-slate-700">
+          <span className="text-[11px] text-slate-700">
             {formatUptime(daemonState.uptimeSeconds)}
           </span>
         )}

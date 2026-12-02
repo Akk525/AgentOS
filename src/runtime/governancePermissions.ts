@@ -1,6 +1,8 @@
-import type { Permission } from '../types'
+import type { Permission, PermissionLevel } from '../types'
+import type { GovernanceMode } from '../types/graph'
 
-export const sessionPermissions: Permission[] = [
+/** Default tool permissions enforced per governance mode. */
+export const DEFAULT_SESSION_PERMISSIONS: Permission[] = [
   {
     id: 'p-read',
     label: 'Read files',
@@ -66,3 +68,26 @@ export const sessionPermissions: Permission[] = [
     category: 'network',
   },
 ]
+
+const PERMISSION_LEVEL: Record<GovernanceMode, PermissionLevel> = {
+  manual: 'read',
+  assisted: 'write',
+  autonomous: 'execute',
+  full_auto: 'admin',
+}
+
+export function permissionsForGovernance(mode: GovernanceMode = 'assisted'): Permission[] {
+  const level = PERMISSION_LEVEL[mode]
+  return DEFAULT_SESSION_PERMISSIONS.map(perm => {
+    if (perm.id === 'p-shell' || perm.id === 'p-net') {
+      if (mode === 'full_auto') return { ...perm, status: 'require_confirmation' as const }
+      if (mode === 'autonomous' && perm.id === 'p-net') {
+        return { ...perm, status: 'require_confirmation' as const }
+      }
+    }
+    if (perm.id === 'p-delete' && level === 'read') {
+      return { ...perm, status: 'denied' as const }
+    }
+    return perm
+  })
+}

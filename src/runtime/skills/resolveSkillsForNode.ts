@@ -1,5 +1,5 @@
 import type { GraphNode } from '../../types/graph'
-import { getAgentForRole, getDefaultSkillIdsForRole, getSkillIdsFromNode } from './agentSkillBinding'
+import { getDefaultSkillIdsForRole, getSkillIdsFromNode } from './agentSkillBinding'
 import { getNodeRole } from '../graphWorktree'
 import { skillRegistry } from './skillRegistry'
 import type { LoadedSkill } from './skillTypes'
@@ -22,11 +22,6 @@ export function resolveSkillIdsForNode(
   }
 
   const role = getNodeRole(node)
-  const agent = getAgentForRole(role)
-  if (agent?.skills.length) {
-    return agent.skills
-  }
-
   return getDefaultSkillIdsForRole(role)
 }
 

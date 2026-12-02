@@ -6,8 +6,8 @@ import {
   TerminalSquare, Copy, HardDrive, CheckCircle2, Plus,
 } from 'lucide-react'
 import { cn } from '../../lib/utils'
-import { mockAgents } from '../../data/mockAgents'
 import { formatRelativeTime } from '../../lib/utils'
+import { formatAgentId } from '../../lib/taskAgent'
 import { useRuntime } from '../../context/RuntimeContext'
 import type { Workspace, WorktreeEntry, WorkspaceHealth, WorktreeStatus, MountState } from '../../types'
 
@@ -34,23 +34,23 @@ const mountConfig: Record<MountState, { label: string; color: string; dot: strin
 }
 
 function WorktreeRow({ wt }: { wt: WorktreeEntry }) {
-  const agent = wt.assignedAgentId ? mockAgents.find(a => a.id === wt.assignedAgentId) : null
+  const agentName = wt.assignedAgentId ? formatAgentId(wt.assignedAgentId) : null
   const cfg = worktreeStatusConfig[wt.status]
   const isActive = wt.status === 'active'
 
   return (
     <div className="flex items-center gap-2 py-1 px-2 rounded-lg hover:bg-white/[0.03] transition-colors group/wt">
       <GitBranch size={9} className="text-slate-700 flex-shrink-0" />
-      <span className="text-[10px] font-mono text-slate-500 flex-1 truncate">{wt.branch}</span>
+      <span className="text-[11px] text-slate-500 flex-1 truncate">{wt.branch}</span>
       <div className="flex items-center gap-1.5 flex-shrink-0">
         {wt.interventionCount > 0 && (
-          <span className="text-[8px] font-mono text-amber-600/70 bg-amber-500/10 px-1 rounded">
+          <span className="text-[11px] text-amber-600/70 bg-amber-500/10 px-1 rounded">
             {wt.interventionCount}×
           </span>
         )}
-        {agent && (
-          <span className="text-[9px] font-mono text-slate-700 hidden group-hover/wt:inline">
-            {agent.name.split(' ')[0]}
+        {agentName && (
+          <span className="text-[11px] text-slate-700 hidden group-hover/wt:inline">
+            {agentName.split(' ')[0]}
           </span>
         )}
         <div className="relative">
@@ -116,7 +116,7 @@ export function WorkspaceCard({ workspace: ws, onOpenSession, onSpawnSession }: 
       className={cn(
         'glass rounded-2xl overflow-hidden border transition-all duration-200',
         ws.healthStatus === 'healthy' && activeWorktrees.length > 0
-          ? 'border-cyan-500/[0.08] shadow-[0_0_24px_rgba(34,211,238,0.04)]'
+          ? 'border-cyan-500/[0.08]'
           : ws.healthStatus === 'degraded'
           ? 'border-amber-500/[0.08]'
           : ws.healthStatus === 'error'
@@ -136,13 +136,13 @@ export function WorkspaceCard({ workspace: ws, onOpenSession, onSpawnSession }: 
             {ws.healthStatus === 'error' && <AlertTriangle size={11} className="text-crimson-400" />}
             {ws.healthStatus === 'offline' && <WifiOff size={11} className="text-slate-600" />}
             <div className={cn('w-1.5 h-1.5 rounded-full', health.dot)} />
-            <span className={cn('text-[9px] font-mono', health.labelColor)}>{health.label}</span>
+            <span className={cn('text-[11px] ', health.labelColor)}>{health.label}</span>
           </div>
         </div>
 
-        <div className="text-[10px] font-mono text-slate-600 truncate mb-1">{ws.repo}</div>
+        <div className="text-[11px] text-slate-600 truncate mb-1">{ws.repo}</div>
         <div
-          className="text-[10px] font-mono text-slate-700 truncate cursor-pointer hover:text-slate-500 transition-colors flex items-center gap-1 group/path"
+          className="text-[11px] text-slate-700 truncate cursor-pointer hover:text-slate-500 transition-colors flex items-center gap-1 group/path"
           onClick={handleCopyPath}
         >
           <span className="truncate">{ws.rootPath}</span>
@@ -150,10 +150,10 @@ export function WorkspaceCard({ workspace: ws, onOpenSession, onSpawnSession }: 
         </div>
 
         <div className="flex items-center gap-3 mt-2.5">
-          <span className="text-[10px] font-mono text-slate-700 bg-white/[0.04] px-2 py-0.5 rounded-md">
+          <span className="text-[11px] text-slate-700 bg-white/[0.04] px-2 py-0.5 rounded-md">
             {ws.provider}
           </span>
-          <span className="text-[9px] font-mono text-slate-700">{ws.model.split('-').slice(-2).join('-')}</span>
+          <span className="text-[11px] text-slate-700">{ws.model.split('-').slice(-2).join('-')}</span>
 
           {/* Mount indicator */}
           {(isMounted || isMounting) && (
@@ -163,13 +163,13 @@ export function WorkspaceCard({ workspace: ws, onOpenSession, onSpawnSession }: 
                 animate={isMounting ? { opacity: [1, 0.3, 1] } : {}}
                 transition={{ duration: 1, repeat: Infinity }}
               />
-              <span className={cn('text-[9px] font-mono', mountConfig[mountState].color)}>
+              <span className={cn('text-[11px] ', mountConfig[mountState].color)}>
                 {mountConfig[mountState].label}
               </span>
             </div>
           )}
 
-          <div className="ml-auto flex items-center gap-1 text-[9px] font-mono text-slate-700">
+          <div className="ml-auto flex items-center gap-1 text-[11px] text-slate-700">
             <Clock size={8} />
             <span>{formatRelativeTime(ws.lastActivity)}</span>
           </div>
@@ -179,7 +179,7 @@ export function WorkspaceCard({ workspace: ws, onOpenSession, onSpawnSession }: 
       {/* Worktrees */}
       <div className="px-2 py-2">
         {ws.worktrees.length === 0 ? (
-          <div className="px-2 py-3 text-[10px] text-slate-700 font-mono text-center">
+          <div className="px-2 py-3 text-[11px] text-slate-700 text-center">
             No active worktrees
           </div>
         ) : (
@@ -194,7 +194,7 @@ export function WorkspaceCard({ workspace: ws, onOpenSession, onSpawnSession }: 
       {/* Footer */}
       <div className="px-4 pb-3 pt-1 border-t border-white/[0.04]">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3 text-[10px] font-mono text-slate-700">
+          <div className="flex items-center gap-3 text-[11px] text-slate-700">
             {ws.activeSessions > 0 && (
               <div className="flex items-center gap-1 text-cyan-600">
                 <Zap size={9} />
@@ -224,7 +224,7 @@ export function WorkspaceCard({ workspace: ws, onOpenSession, onSpawnSession }: 
                 initial={{ opacity: 0, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -4 }}
-                className="flex items-center gap-1 text-[9px] font-mono text-emerald-500"
+                className="flex items-center gap-1 text-[11px] text-emerald-500"
               >
                 <CheckCircle2 size={9} />
                 {actionFeedback}
@@ -241,7 +241,7 @@ export function WorkspaceCard({ workspace: ws, onOpenSession, onSpawnSession }: 
                 {!isMounted && !isMounting && (
                   <button
                     onClick={handleMount}
-                    className="flex items-center gap-1 px-2 py-1 rounded-lg text-[9px] font-mono text-slate-600 hover:text-emerald-400 hover:bg-emerald-500/8 border border-white/[0.05] hover:border-emerald-500/20 transition-all"
+                      className="flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] text-slate-600 hover:text-emerald-400 hover:bg-emerald-500/8 border border-white/[0.05] hover:border-emerald-500/20 transition-all"
                   >
                     <HardDrive size={8} />
                     Mount
@@ -250,7 +250,7 @@ export function WorkspaceCard({ workspace: ws, onOpenSession, onSpawnSession }: 
                 {isMounted && (
                   <button
                     onClick={handleOpenTerminal}
-                    className="flex items-center gap-1 px-2 py-1 rounded-lg text-[9px] font-mono text-slate-600 hover:text-slate-300 hover:bg-white/[0.04] border border-white/[0.05] transition-all"
+                      className="flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] text-slate-600 hover:text-slate-300 hover:bg-white/[0.04] border border-white/[0.05] transition-all"
                   >
                     <TerminalSquare size={8} />
                     Terminal
@@ -258,21 +258,21 @@ export function WorkspaceCard({ workspace: ws, onOpenSession, onSpawnSession }: 
                 )}
                 <button
                   onClick={() => onSpawnSession?.(ws)}
-                  className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-mono bg-emerald-500/8 text-emerald-400 border border-emerald-500/20 hover:border-emerald-500/35 transition-all"
+                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] bg-emerald-500/8 text-emerald-400 border border-emerald-500/20 hover:border-emerald-500/35 transition-all"
                 >
                   <Plus size={9} />
                   Spawn
                 </button>
                 <button
                   onClick={() => onOpenSession(ws)}
-                  className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-mono bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 hover:border-cyan-500/35 transition-all"
+                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 hover:border-cyan-500/35 transition-all"
                 >
                   <Terminal size={9} />
                   Open
                 </button>
                 <button
                   onClick={handleReveal}
-                  className="flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-mono text-slate-600 hover:text-slate-400 hover:bg-white/[0.04] transition-all"
+                    className="flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] text-slate-600 hover:text-slate-400 hover:bg-white/[0.04] transition-all"
                 >
                   <ExternalLink size={9} />
                 </button>

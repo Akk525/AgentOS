@@ -6,12 +6,14 @@ import {
   layoutSessionPositions,
   providerBindingsForSessions,
 } from '../../runtime/orchestrationProjection'
-import type { ActiveSession, OrchestratedSessionStatus, SessionDependency } from '../../types'
+import { StatusGlyph } from '../shared/StatusGlyph'
+import { AgentMark } from '../shared/AgentMark'
+import type { ActiveSession, OrchestratedSessionStatus, SessionDependency, TaskStatus } from '../../types'
 
 const W = 900
 const H = 480
-const CW = 158
-const CH = 70
+const CW = 196
+const CH = 72
 
 const PROVIDER_POS: Record<string, { cx: number; cy: number }> = {
   anthropic: { cx: 740, cy: 145 },
@@ -21,26 +23,20 @@ const PROVIDER_POS: Record<string, { cx: number; cy: number }> = {
 const STATUS_CONFIG: Record<OrchestratedSessionStatus, {
   border: string; dot: string; label: string; glow: string; text: string
 }> = {
-  running:         { border: 'border-cyan-500/25',   dot: 'bg-cyan-400',    label: 'running',   glow: 'shadow-[0_0_16px_rgba(34,211,238,0.12)]',   text: 'text-cyan-400'    },
-  blocked:         { border: 'border-amber-500/30',  dot: 'bg-amber-400',   label: 'blocked',   glow: 'shadow-[0_0_16px_rgba(245,158,11,0.12)]',   text: 'text-amber-400'   },
-  awaiting_review: { border: 'border-violet-500/30', dot: 'bg-violet-400',  label: 'review',    glow: 'shadow-[0_0_16px_rgba(167,139,250,0.12)]',  text: 'text-violet-400'  },
-  reviewing:       { border: 'border-violet-500/40', dot: 'bg-violet-300',  label: 'reviewing', glow: 'shadow-[0_0_20px_rgba(167,139,250,0.18)]',  text: 'text-violet-300'  },
+  running:         { border: 'border-cyan-500/25',   dot: 'bg-cyan-400',    label: 'running',   glow: '',   text: 'text-cyan-400'    },
+  blocked:         { border: 'border-amber-500/30',  dot: 'bg-amber-400',   label: 'blocked',   glow: '',   text: 'text-amber-400'   },
+  awaiting_review: { border: 'border-violet-500/30', dot: 'bg-violet-400',  label: 'review',    glow: '',  text: 'text-violet-400'  },
+  reviewing:       { border: 'border-violet-500/40', dot: 'bg-violet-300',  label: 'reviewing', glow: '',  text: 'text-violet-300'  },
   queued:          { border: 'border-slate-500/20',  dot: 'bg-slate-600',   label: 'queued',    glow: '',                                           text: 'text-slate-500'   },
-  initializing:    { border: 'border-emerald-500/20',dot: 'bg-emerald-400', label: 'starting',  glow: 'shadow-[0_0_12px_rgba(52,211,153,0.10)]',   text: 'text-emerald-400' },
+  initializing:    { border: 'border-emerald-500/20',dot: 'bg-emerald-400', label: 'starting',  glow: '',   text: 'text-emerald-400' },
   completed:       { border: 'border-emerald-500/20',dot: 'bg-emerald-500', label: 'done',      glow: '',                                           text: 'text-emerald-500' },
-  failed:          { border: 'border-crimson-500/30',dot: 'bg-crimson-500', label: 'failed',    glow: 'shadow-[0_0_16px_rgba(239,68,68,0.12)]',    text: 'text-crimson-400' },
-  planning:        { border: 'border-violet-500/40', dot: 'bg-violet-500',  label: 'planning',  glow: 'shadow-[0_0_20px_rgba(167,139,250,0.20)]',  text: 'text-violet-300'  },
+  failed:          { border: 'border-crimson-500/30',dot: 'bg-crimson-500', label: 'failed',    glow: '',    text: 'text-crimson-400' },
+  planning:        { border: 'border-violet-500/40', dot: 'bg-violet-500',  label: 'planning',  glow: '',  text: 'text-violet-300'  },
 }
 
-const ROLE_GLYPHS: Record<string, string> = {
-  debugger:      '⊘',
-  reviewer:      '◈',
-  'test-writer': '⊡',
-  refactorer:    '⟳',
-  architect:     '◆',
-  planner:       '◇',
-  builder:       '⚡',
-  general:       '○',
+const GRAPH_GLYPH: Record<OrchestratedSessionStatus, TaskStatus> = {
+  running: 'running', planning: 'running', blocked: 'needs_changes', awaiting_review: 'review',
+  reviewing: 'review', queued: 'backlog', initializing: 'claimed', completed: 'done', failed: 'failed',
 }
 
 const PROVIDER_LOGOS: Record<string, string> = {
@@ -71,50 +67,32 @@ function SessionNode({
 }) {
   const cfg = STATUS_CONFIG[session.status]
   const isActive = session.status === 'running' || session.status === 'reviewing' || session.status === 'planning'
-  const glyph = ROLE_GLYPHS[session.agentRole] ?? '○'
 
   return (
     <motion.div
       layout
-      initial={{ opacity: 0, scale: 0.9 }}
+      initial={{ opacity: 0, scale: 0.96 }}
       animate={{ opacity: 1, scale: 1 }}
-      transition={{ duration: 0.3, ease: 'easeOut' }}
+      transition={{ duration: 0.22, ease: [0.23, 1, 0.32, 1] }}
       style={{ position: 'absolute', left: pos.x, top: pos.y, width: CW, height: CH }}
       className={cn(
-        'glass rounded-xl border flex flex-col justify-between px-3 py-2.5 cursor-default',
-        cfg.border, cfg.glow,
+        'rounded-lg bg-card shadow-[0_0_0_1px_var(--rule-2),0_2px_8px_rgb(0_0_0/0.3)] flex flex-col justify-between px-3 py-2.5 cursor-default',
+        isActive && 'running-border',
       )}
     >
-      <div className="flex items-center gap-2">
-        <span className={cn('text-[11px] font-mono flex-shrink-0', cfg.text)}>{glyph}</span>
-        <div className="flex-1 min-w-0">
-          <div className="text-[11px] font-semibold text-slate-300 truncate leading-tight">
-            {session.taskTitle.length > 26 ? `${session.taskTitle.slice(0, 24)}…` : session.taskTitle}
-          </div>
-          <div className="text-[9px] font-mono text-slate-700 truncate">
-            {session.workspaceName}/{session.branch.split('/').slice(-1)[0]}
-          </div>
-        </div>
+      <div className="flex items-center gap-2 min-w-0">
+        <StatusGlyph status={GRAPH_GLYPH[session.status]} />
+        <span className="flex-1 min-w-0 truncate text-[12.5px] font-medium text-ink" title={session.taskTitle}>
+          {session.taskTitle}
+        </span>
       </div>
-
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-1.5">
-          <div className="relative flex-shrink-0">
-            <div className={cn('w-1.5 h-1.5 rounded-full', cfg.dot)} />
-            {isActive && (
-              <motion.div
-                className={cn('absolute inset-0 rounded-full', cfg.dot)}
-                animate={{ scale: [1, 2.2, 1], opacity: [0.8, 0, 0.8] }}
-                transition={{ duration: 2, repeat: Infinity, ease: 'easeOut' }}
-              />
-            )}
-          </div>
-          <span className={cn('text-[9px] font-mono', cfg.text)}>{cfg.label}</span>
-        </div>
-        <div className="flex items-center gap-2 text-[8px] font-mono text-slate-800">
+      <div className="flex items-center gap-2 min-w-0">
+        <AgentMark name={session.agentName} role={session.agentRole} size={16} />
+        <span className={cn('text-[11.5px]', cfg.text)}>{cfg.label}</span>
+        <span className="ml-auto flex items-center gap-2 text-[11px] text-ink-4 tabular-nums">
           <span>v{session.patchVersion}</span>
           <span>{(session.tokensUsed / 1000).toFixed(1)}k</span>
-        </div>
+        </span>
       </div>
     </motion.div>
   )
@@ -127,7 +105,7 @@ function ProviderNode({ id, cx, cy }: { id: string; cx: number; cy: number }) {
     <g>
       <circle cx={cx} cy={cy} r={26} className="fill-white/[0.03] stroke-white/[0.08]" strokeWidth={1} />
       <text x={cx} y={cy + 4} textAnchor="middle" className="fill-slate-400 text-[14px]" fontSize={14}>{logo}</text>
-      <text x={cx} y={cy + 22} textAnchor="middle" fontSize={8} className="fill-slate-700 font-mono">{label}</text>
+      <text x={cx} y={cy + 22} textAnchor="middle" fontSize={8} className="fill-slate-700">{label}</text>
     </g>
   )
 }
@@ -220,7 +198,7 @@ export function RuntimeGraph() {
   return (
     <div className="flex flex-col h-full overflow-hidden">
       <div className="flex items-center gap-5 px-5 py-2.5 border-b border-white/[0.04] flex-shrink-0">
-        <div className="flex items-center gap-1.5 text-[10px] font-mono">
+        <div className="flex items-center gap-1.5 text-[11px]">
           <span className="text-slate-700">CPU</span>
           <div className="w-20 h-1 bg-white/[0.06] rounded-full overflow-hidden">
             <motion.div
@@ -233,20 +211,20 @@ export function RuntimeGraph() {
             {runtimeLoad.cpuPercent}%
           </span>
         </div>
-        <div className="flex items-center gap-1.5 text-[10px] font-mono">
+        <div className="flex items-center gap-1.5 text-[11px]">
           <span className="text-slate-700">sessions</span>
           <span className={cn('tabular-nums font-semibold', runtimeLoad.activeSessions >= runtimeLoad.maxConcurrentSessions ? 'text-amber-400' : 'text-slate-400')}>
             {runtimeLoad.activeSessions}/{runtimeLoad.maxConcurrentSessions}
           </span>
         </div>
-        <div className="flex items-center gap-1.5 text-[10px] font-mono">
+        <div className="flex items-center gap-1.5 text-[11px]">
           <span className="text-slate-700">Anthropic</span>
           <span className="text-slate-500 tabular-nums">
             {runtimeLoad.providerCapacity.anthropic?.used}/{runtimeLoad.providerCapacity.anthropic?.max}
           </span>
         </div>
         {runtimeLoad.queueDepth > 0 && (
-          <div className="ml-auto flex items-center gap-1.5 text-[10px] font-mono text-amber-500/80 bg-amber-500/8 border border-amber-500/20 px-2 py-0.5 rounded-lg">
+          <div className="ml-auto flex items-center gap-1.5 text-[11px] text-amber-500/80 bg-amber-500/8 border border-amber-500/20 px-2 py-0.5 rounded-lg">
             <span>{runtimeLoad.queueDepth} queued</span>
           </div>
         )}
@@ -254,7 +232,7 @@ export function RuntimeGraph() {
 
       <div className="flex-1 overflow-auto">
         {activeSessions.length === 0 ? (
-          <div className="flex items-center justify-center h-full text-[11px] font-mono text-slate-700">
+          <div className="flex items-center justify-center h-full text-[11px] text-slate-700">
             No active sessions — create a project to begin
           </div>
         ) : (
@@ -284,7 +262,7 @@ export function RuntimeGraph() {
                 <g key={l.label}>
                   <rect x={l.x - 34} y={l.y - 9} width={68} height={18} rx={4}
                     className="fill-white/[0.03] stroke-white/[0.07]" strokeWidth={0.5} />
-                  <text x={l.x} y={l.y + 5} textAnchor="middle" fontSize={8.5} className="fill-slate-600 font-mono tracking-wide">
+                  <text x={l.x} y={l.y + 5} textAnchor="middle" fontSize={8.5} className="fill-slate-600 tracking-wide">
                     {l.label.length > 10 ? `${l.label.slice(0, 8)}…` : l.label}
                   </text>
                 </g>
@@ -303,7 +281,7 @@ export function RuntimeGraph() {
               })}
             </AnimatePresence>
 
-            <div className="absolute bottom-4 left-5 flex items-center gap-4 text-[8px] font-mono text-slate-800">
+            <div className="absolute bottom-4 left-5 flex items-center gap-4 text-[11px] text-slate-800">
               <div className="flex items-center gap-1">
                 <div className="w-4 h-px bg-slate-600/50" />
                 <span>depends_on</span>

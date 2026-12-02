@@ -24,9 +24,9 @@ const MOCK_RECENT_REPOS = [
 ]
 
 const PROVIDERS = [
-  { id: 'anthropic', label: 'Anthropic',    glyph: '◆', model: 'claude-sonnet-4-6' },
-  { id: 'openai',    label: 'OpenAI',       glyph: '⬡', model: 'gpt-4o' },
-  { id: 'ollama',    label: 'Ollama (local)', glyph: '🦙', model: 'llama3.2' },
+  { id: 'anthropic', label: 'Anthropic',    glyph: 'A', model: 'claude-sonnet-4-6' },
+  { id: 'openai',    label: 'OpenAI',       glyph: 'AI', model: 'gpt-4o' },
+  { id: 'ollama',    label: 'Ollama (local)', glyph: 'O', model: 'llama3.2' },
 ]
 
 function ValidationBadge({ result }: { result: RepoValidationResult | null }) {
@@ -41,7 +41,7 @@ function ValidationBadge({ result }: { result: RepoValidationResult | null }) {
   }[result.state]
 
   return (
-    <div className={cn('flex items-center gap-1.5 text-[10px] font-mono mt-1.5', config.color)}>
+    <div className={cn('flex items-center gap-1.5 text-[11px] mt-1.5', config.color)}>
       {config.icon}
       <span>{config.text}</span>
       {result.state === 'valid_git' && result.branch && (
@@ -138,7 +138,7 @@ export function WorkspaceMountModal({ onClose }: WorkspaceMountModalProps) {
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm"
+        className="fixed inset-0 z-40 bg-black/50"
         onClick={onClose}
       />
 
@@ -172,7 +172,7 @@ export function WorkspaceMountModal({ onClose }: WorkspaceMountModalProps) {
               transition={{ duration: 0.15 }}
               className="px-5 py-4"
             >
-              <div className="text-[10px] font-mono text-slate-700 mb-3">Recent repositories</div>
+              <div className="text-[11px] text-slate-700 mb-3">Recent repositories</div>
               <div className="space-y-1 mb-4">
                 {MOCK_RECENT_REPOS.map(repo => (
                   <button
@@ -187,10 +187,10 @@ export function WorkspaceMountModal({ onClose }: WorkspaceMountModalProps) {
                   >
                     <FolderGit2 size={11} className={selectedRepo?.path === repo.path ? 'text-cyan-400' : 'text-slate-600'} />
                     <div className="flex-1 min-w-0">
-                      <div className={cn('text-[11px] font-mono', selectedRepo?.path === repo.path ? 'text-slate-200' : 'text-slate-400')}>
+                      <div className={cn('text-[11px]', selectedRepo?.path === repo.path ? 'text-slate-200' : 'text-slate-400')}>
                         {repo.name}
                       </div>
-                      <div className="text-[10px] text-slate-700 font-mono truncate">{repo.path}</div>
+                      <div className="text-[11px] text-slate-700 truncate">{repo.path}</div>
                     </div>
                     {selectedRepo?.path === repo.path && (
                       <CheckCircle2 size={11} className="text-cyan-400 flex-shrink-0" />
@@ -200,12 +200,12 @@ export function WorkspaceMountModal({ onClose }: WorkspaceMountModalProps) {
               </div>
 
               <div className="flex items-center justify-between mb-1.5">
-                <span className="text-[10px] font-mono text-slate-700">Or enter a path manually</span>
+                <span className="text-[11px] text-slate-700">Or enter a path manually</span>
                 {isDesktop && (
                   <button
                     onClick={handlePickFolder}
                     disabled={picking}
-                    className="flex items-center gap-1 px-2 py-1 rounded-lg text-[9px] font-mono text-slate-500 hover:text-slate-300 border border-white/[0.06] hover:border-white/[0.12] transition-all disabled:opacity-40"
+                    className="flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] text-slate-500 hover:text-slate-300 border border-white/[0.06] hover:border-white/[0.12] transition-all disabled:opacity-40"
                   >
                     {picking
                       ? <RefreshCw size={8} className="animate-spin" />
@@ -219,7 +219,7 @@ export function WorkspaceMountModal({ onClose }: WorkspaceMountModalProps) {
                 value={customPath}
                 onChange={e => { setCustomPath(e.target.value); setSelectedRepo(null) }}
                 placeholder="~/path/to/repo or /absolute/path"
-                className="w-full px-3 py-2 rounded-xl bg-white/[0.03] border border-white/[0.07] text-[11px] font-mono text-slate-300 placeholder:text-slate-700 outline-none focus:border-cyan-500/30 transition-colors"
+                className="w-full px-3 py-2 rounded-xl bg-white/[0.03] border border-white/[0.07] text-[11px] text-slate-300 placeholder:text-slate-700 outline-none focus:border-cyan-500/30 transition-colors"
               />
               <ValidationBadge result={validation} />
 
@@ -227,7 +227,7 @@ export function WorkspaceMountModal({ onClose }: WorkspaceMountModalProps) {
                 <button
                   onClick={() => setStep('options')}
                   disabled={!canProceed}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-[11px] font-mono bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 hover:border-cyan-500/35 disabled:opacity-30 transition-all"
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-[11px] bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 hover:border-cyan-500/35 disabled:opacity-30 transition-all"
                 >
                   Configure options
                   <ChevronRight size={10} />
@@ -248,13 +248,13 @@ export function WorkspaceMountModal({ onClose }: WorkspaceMountModalProps) {
             >
               <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-white/[0.02] border border-white/[0.05] mb-4">
                 <HardDrive size={10} className="text-slate-600" />
-                <span className="text-[11px] font-mono text-slate-500 truncate">{effectivePath}</span>
+                <span className="text-[11px] text-slate-500 truncate">{effectivePath}</span>
                 {validation?.state === 'valid_git' && (
                   <CheckCircle2 size={9} className="text-emerald-500 flex-shrink-0 ml-auto" />
                 )}
               </div>
 
-              <div className="text-[10px] font-mono text-slate-700 mb-2">Attach provider</div>
+              <div className="text-[11px] text-slate-700 mb-2">Attach provider</div>
               <div className="grid grid-cols-3 gap-2 mb-4">
                 {PROVIDERS.map(p => (
                   <button
@@ -267,11 +267,11 @@ export function WorkspaceMountModal({ onClose }: WorkspaceMountModalProps) {
                         : 'border-white/[0.05] hover:border-white/[0.10] hover:bg-white/[0.03]',
                     )}
                   >
-                    <span className="text-base leading-none">{p.glyph}</span>
-                    <span className={cn('text-[9px] font-mono', selectedProvider === p.id ? 'text-slate-200' : 'text-slate-600')}>
+                    <span className="w-5 h-5 rounded-[5px] bg-white/[0.06] grid place-items-center text-[10px] font-semibold text-ink-2">{p.glyph}</span>
+                    <span className={cn('text-[11px]', selectedProvider === p.id ? 'text-slate-200' : 'text-slate-600')}>
                       {p.label}
                     </span>
-                    <span className="text-[8px] font-mono text-slate-700 truncate w-full">{p.model}</span>
+                    <span className="text-[11px] text-slate-700 truncate w-full">{p.model}</span>
                   </button>
                 ))}
               </div>
@@ -287,13 +287,13 @@ export function WorkspaceMountModal({ onClose }: WorkspaceMountModalProps) {
                   >
                     {createWorktree && <CheckCircle2 size={9} className="text-cyan-400" />}
                   </button>
-                  <span className="text-[11px] font-mono text-slate-500 group-hover:text-slate-400 transition-colors">
+                  <span className="text-[11px] text-slate-500 group-hover:text-slate-400 transition-colors">
                     Create default worktree on mount
                   </span>
                 </label>
                 <label className="flex items-center gap-2.5 cursor-pointer">
                   <div className="w-3.5 h-3.5 rounded border border-white/[0.10] flex-shrink-0" />
-                  <span className="text-[11px] font-mono text-slate-600">
+                  <span className="text-[11px] text-slate-600">
                     Run git fetch on attach
                   </span>
                 </label>
@@ -302,13 +302,13 @@ export function WorkspaceMountModal({ onClose }: WorkspaceMountModalProps) {
               <div className="flex items-center gap-2 justify-between">
                 <button
                   onClick={() => setStep('repo')}
-                  className="text-[10px] font-mono text-slate-600 hover:text-slate-400 transition-colors"
+                  className="text-[11px] text-slate-600 hover:text-slate-400 transition-colors"
                 >
                   ← Back
                 </button>
                 <button
                   onClick={handleMount}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-[11px] font-mono bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 hover:border-cyan-500/35 transition-all"
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-[11px] bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 hover:border-cyan-500/35 transition-all"
                 >
                   <Cpu size={10} />
                   Mount workspace
@@ -331,8 +331,8 @@ export function WorkspaceMountModal({ onClose }: WorkspaceMountModalProps) {
                     <RefreshCw size={22} className="text-cyan-500/60" />
                   </motion.div>
                   <div className="text-center">
-                    <div className="text-[12px] font-mono text-slate-400 mb-1">Mounting workspace</div>
-                    <div className="text-[10px] font-mono text-slate-700 truncate max-w-xs">{effectivePath}</div>
+                    <div className="text-[12px] text-slate-400 mb-1">Mounting workspace</div>
+                    <div className="text-[11px] text-slate-700 truncate max-w-xs">{effectivePath}</div>
                   </div>
                   <div className="w-full max-w-xs">
                     <div className="h-1 bg-white/[0.05] rounded-full overflow-hidden">
@@ -345,7 +345,7 @@ export function WorkspaceMountModal({ onClose }: WorkspaceMountModalProps) {
                     <div className="flex justify-between mt-1">
                       {['Filesystem', 'Terminal', 'Runtime'].map((label, i) => (
                         <span key={label} className={cn(
-                          'text-[9px] font-mono transition-colors',
+                          'text-[11px] transition-colors',
                           mountProgress >= (i + 1) * 33 ? 'text-cyan-600' : 'text-slate-700',
                         )}>
                           {label}
@@ -358,19 +358,19 @@ export function WorkspaceMountModal({ onClose }: WorkspaceMountModalProps) {
                 <>
                   <CheckCircle2 size={24} className="text-emerald-400" />
                   <div className="text-center">
-                    <div className="text-[12px] font-mono text-slate-300 mb-1">Workspace mounted</div>
-                    <div className="text-[10px] font-mono text-slate-600">{effectivePath}</div>
+                    <div className="text-[12px] text-slate-300 mb-1">Workspace mounted</div>
+                    <div className="text-[11px] text-slate-600">{effectivePath}</div>
                   </div>
                   <div className="space-y-1 w-full max-w-xs">
                     {['Filesystem mounted', 'Terminal available', 'Runtime attached'].map(label => (
-                      <div key={label} className="flex items-center gap-2 text-[10px] font-mono text-emerald-600">
+                      <div key={label} className="flex items-center gap-2 text-[11px] text-emerald-600">
                         <CheckCircle2 size={9} />{label}
                       </div>
                     ))}
                   </div>
                   <button
                     onClick={onClose}
-                    className="px-4 py-2 rounded-xl text-[11px] font-mono bg-white/[0.04] text-slate-400 border border-white/[0.08] hover:bg-white/[0.07] transition-all"
+                    className="px-4 py-2 rounded-xl text-[11px] bg-white/[0.04] text-slate-400 border border-white/[0.08] hover:bg-white/[0.07] transition-all"
                   >
                     Done
                   </button>

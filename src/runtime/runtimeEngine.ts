@@ -49,7 +49,6 @@ class RuntimeEngine {
   constructor() {
     setTimeout(() => {
       this.emit('CONNECTION_STATUS', { status: 'connected' })
-      this.emitNotification('info', 'Runtime connected', 'Agent session is live and running.')
       this.emitLog('info', 'daemon', 'Runtime daemon connected on ipc://agentOS.sock')
       this.startHeartbeat()
       this.bridgeDaemon()

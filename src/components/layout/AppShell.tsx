@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
+import { AnimatePresence, MotionConfig } from 'framer-motion'
 import { Sidebar } from './Sidebar'
 import { TopBar } from './TopBar'
 import { Dashboard } from '../dashboard/Dashboard'
@@ -8,7 +8,7 @@ import { AgentSession } from '../sessions/AgentSession'
 import { AgentsView } from '../agents/AgentsView'
 import { SkillsView } from '../skills/SkillsView'
 import { ProvidersView } from '../providers/ProvidersView'
-import { LogsView } from '../logs/LogsView'
+import { RuntimeLogPanel } from '../runtime/RuntimeLogPanel'
 import { SettingsView } from '../settings/SettingsView'
 import { RuntimeStatusBar } from '../runtime/RuntimeStatusBar'
 import { RuntimeProvider } from '../../context/RuntimeContext'
@@ -26,13 +26,11 @@ import { ExecutionProvider } from '../../context/ExecutionContext'
 import { ReplayProvider } from '../../context/ReplayContext'
 import { ReplayPanel } from '../replay/ReplayPanel'
 import { RoadmapView } from '../roadmap/RoadmapView'
-import { OnboardingOverlay } from '../onboarding/OnboardingOverlay'
-import { GoalEntryGate } from '../goal/GoalEntryGate'
+import { GoalEntryOverlay } from '../goal/GoalEntryOverlay'
 import { ShortcutsOverlay } from '../shared/ShortcutsOverlay'
-import { useFirstRun } from '../../hooks/useFirstRun'
-import { WebFallbackBanner } from '../shared/WebFallbackBanner'
 import type { View } from '../../App'
 import type { Task } from '../../types'
+import './observatory.css'
 import type { StoreInitResult, StoreStatus } from '../../runtime/store'
 
 interface AppShellProps {
@@ -41,12 +39,6 @@ interface AppShellProps {
   isDesktop: boolean
   persistenceInit: StoreInitResult | null
   persistenceStatus: StoreStatus | null
-}
-
-const pageVariants = {
-  initial: { opacity: 0, y: 8 },
-  animate: { opacity: 1, y: 0 },
-  exit: { opacity: 0, y: -8 },
 }
 
 export function AppShell({
@@ -63,7 +55,6 @@ export function AppShell({
   const [spawnOpen, setSpawnOpen] = useState(false)
   const [spawnWorkspaceId, setSpawnWorkspaceId] = useState<string | undefined>()
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
-  const { isFirstRun, completeOnboarding } = useFirstRun()
 
   const handleTaskClick = (task: Task) => {
     setSelectedTask(task)
@@ -121,7 +112,16 @@ export function AppShell({
       case 'roadmap':
         return <RoadmapView />
       case 'tasks':
-        return <TaskBoard onTaskClick={handleTaskClick} />
+        return (
+          <TaskBoard
+            isDesktop={isDesktop}
+            initialTaskId={selectedTask?.id}
+            onOpenSession={handleTaskClick}
+            onNewGoal={() => setGoalEntryOpen(true)}
+            onMountRepository={() => setMountModalOpen(true)}
+            onOpenGraph={() => onViewChange('orchestration')}
+          />
+        )
       case 'sessions':
         return <AgentSession task={selectedTask} onBack={() => onViewChange('tasks')} />
       case 'agents':
@@ -131,7 +131,7 @@ export function AppShell({
       case 'providers':
         return <ProvidersView />
       case 'logs':
-        return <LogsView />
+        return <RuntimeLogPanel />
       case 'settings':
         return <SettingsView />
       default:
@@ -142,85 +142,66 @@ export function AppShell({
   return (
     <RuntimeProvider>
       <TaskGraphProvider>
-      <ReplayProvider>
-      <ExecutionProvider>
-      <OrchestratorProvider>
-      <div className="flex h-full w-full overflow-hidden">
-        {/* Background */}
-        <div className="fixed inset-0 pointer-events-none overflow-hidden">
-          <div className="absolute inset-0 bg-[#06060a]" />
-          <div className="absolute inset-0 grid-overlay" />
-          <div className="absolute -top-32 -left-32 w-[700px] h-[500px] rounded-full"
-            style={{ background: 'radial-gradient(ellipse, rgba(159,18,57,0.12) 0%, transparent 70%)' }} />
-          <div className="absolute -bottom-40 right-0 w-[600px] h-[500px] rounded-full"
-            style={{ background: 'radial-gradient(ellipse, rgba(109,40,217,0.07) 0%, transparent 70%)' }} />
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[900px] h-[600px] rounded-full"
-            style={{ background: 'radial-gradient(ellipse, rgba(15,23,42,0.4) 0%, transparent 75%)' }} />
-        </div>
+        <ReplayProvider>
+          <ExecutionProvider>
+            <OrchestratorProvider>
+              <MotionConfig reducedMotion="user">
+                <div className="os-shell">
+                  <Sidebar activeView={activeView} selectedTaskId={selectedTask?.id}
+                    onViewChange={onViewChange} onOpenTask={handleTaskClick}
+                    onOpenPalette={() => setPaletteOpen(true)} isDesktop={isDesktop} />
 
-        {/* Layout */}
-        <div className="relative flex w-full h-full z-10">
-          <Sidebar activeView={activeView} onViewChange={onViewChange} />
+                  <div className="os-workspace">
+                    <TopBar
+                      activeView={activeView}
+                      onNewProject={() => setGoalEntryOpen(true)}
+                      onViewChange={onViewChange}
+                    />
+                    <main className="os-main" key={activeView}>{renderView()}</main>
+                    <RuntimeStatusBar isDesktop={isDesktop} />
+                  </div>
 
-          <div className="flex-1 flex flex-col min-w-0">
-            {!isDesktop && <WebFallbackBanner />}
-            <TopBar activeView={activeView} onNewProject={() => setGoalEntryOpen(true)} />
-
-            <main className="flex-1 overflow-hidden">
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={activeView}
-                  variants={pageVariants}
-                  initial="initial"
-                  animate="animate"
-                  exit="exit"
-                  transition={{ duration: 0.18, ease: 'easeOut' }}
-                  className="h-full"
-                >
-                  {renderView()}
-                </motion.div>
-              </AnimatePresence>
-            </main>
-
-            <RuntimeStatusBar />
-          </div>
-        </div>
-
-        <CommandPalette
-          open={paletteOpen}
-          onClose={closePalette}
-          onViewChange={onViewChange}
-          onSpawnSession={() => { setSpawnOpen(true); setSpawnWorkspaceId(undefined) }}
-        />
-        <NotificationToast />
-        <PermissionEscalationModal />
-        <AnimatePresence>
-          {mountModalOpen && <WorkspaceMountModal onClose={() => setMountModalOpen(false)} />}
-        </AnimatePresence>
-        <AnimatePresence>
-          {spawnOpen && (
-            <SpawnSessionModal
-              onClose={() => setSpawnOpen(false)}
-              initialWorkspace={spawnWorkspaceId}
-            />
-          )}
-        </AnimatePresence>
-        <AnimatePresence>
-          {shortcutsOpen && <ShortcutsOverlay onClose={() => setShortcutsOpen(false)} />}
-        </AnimatePresence>
-        <AnimatePresence>
-          {isFirstRun && <OnboardingOverlay onComplete={completeOnboarding} />}
-        </AnimatePresence>
-        <GoalEntryGate
-          forceOpen={goalEntryOpen}
-          onClose={() => setGoalEntryOpen(false)}
-          onViewChange={onViewChange}
-        />
-        <ReplayPanel />
-      </div>
-      </OrchestratorProvider>
-      </ExecutionProvider>
-      </ReplayProvider>
+                  <AnimatePresence>
+                    {paletteOpen && (
+                      <CommandPalette
+                        onClose={closePalette}
+                        onViewChange={onViewChange}
+                        onSpawnSession={() => { setSpawnOpen(true); setSpawnWorkspaceId(undefined) }}
+                        onMountRepository={() => setMountModalOpen(true)}
+                      />
+                    )}
+                  </AnimatePresence>
+                  <NotificationToast />
+                  <PermissionEscalationModal />
+                  <AnimatePresence>
+                    {mountModalOpen && <WorkspaceMountModal onClose={() => setMountModalOpen(false)} />}
+                  </AnimatePresence>
+                  <AnimatePresence>
+                    {spawnOpen && (
+                      <SpawnSessionModal
+                        onClose={() => setSpawnOpen(false)}
+                        initialWorkspace={spawnWorkspaceId}
+                      />
+                    )}
+                  </AnimatePresence>
+                  <AnimatePresence>
+                    {shortcutsOpen && <ShortcutsOverlay onClose={() => setShortcutsOpen(false)} />}
+                  </AnimatePresence>
+                  {goalEntryOpen && (
+                    <GoalEntryOverlay
+                      onClose={() => setGoalEntryOpen(false)}
+                      onComplete={() => {
+                        setGoalEntryOpen(false)
+                        onViewChange('tasks')
+                      }}
+                    />
+                  )}
+                  <ReplayPanel />
+                </div>
+              </MotionConfig>
+            </OrchestratorProvider>
+          </ExecutionProvider>
+        </ReplayProvider>
       </TaskGraphProvider>
     </RuntimeProvider>
   )

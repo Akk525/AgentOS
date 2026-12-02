@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react'
-import { mockSession } from '../data/mockTraces'
 import { useTaskGraph } from '../context/TaskGraphContext'
 import { getLocalStore } from '../runtime/store'
 import { storedSessionToSessionData } from '../runtime/sessionProjection'
+import { emptySessionData } from '../runtime/sessionStore'
 import { taskGraphEngine } from '../runtime/taskGraphEngine'
 import { executionCoordinator } from '../runtime/executionCoordinator'
 import type { SessionData } from '../types'
@@ -30,19 +30,27 @@ export function useGraphSession(taskId: string | undefined): {
     async function load() {
       setLoading(true)
       try {
-        const sessions = await getLocalStore().listSessions(activeProject!.id)
+        const store = getLocalStore()
+        if (!store.available) {
+          if (cancelled) return
+          setSession(emptySessionData(taskId!))
+          setFromStore(false)
+          return
+        }
+
+        const sessions = await store.listSessions(activeProject!.id)
         if (cancelled) return
         const stored = sessions.find(s => s.nodeId === taskId)
         if (stored) {
           setSession(storedSessionToSessionData(stored, taskId!))
           setFromStore(true)
         } else {
-          setSession({ ...mockSession, taskId: taskId! })
-          setFromStore(false)
+          setSession(emptySessionData(taskId!))
+          setFromStore(true)
         }
       } catch {
         if (cancelled) return
-        setSession({ ...mockSession, taskId: taskId! })
+        setSession(emptySessionData(taskId!))
         setFromStore(false)
       } finally {
         if (!cancelled) setLoading(false)

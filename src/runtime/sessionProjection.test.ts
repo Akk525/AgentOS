@@ -1,29 +1,73 @@
 /**
- * Manual smoke test for sessionProjection.
  * Run via: npx tsx src/runtime/sessionProjection.test.ts
  */
-import { storedSessionToSessionData } from './sessionProjection'
-import type { StoredSession } from '../types/graph'
+import type { GraphNode, Project, StoredSession } from '../types/graph'
+import { storedSessionsToArchive } from './sessionProjection'
 
-const stored: StoredSession = {
-  id: 'sess-test-1',
-  projectId: 'proj-1',
-  nodeId: 'task-abc',
-  data: {
-    events: [{ id: 'e1', type: 'fetch_context', timestamp: '2026-01-01T00:00:00Z', label: 'test', success: true }],
-    terminalOutput: ['line 1'],
-    totalTokens: 100,
-  },
-  createdAt: '2026-01-01T00:00:00Z',
-  updatedAt: '2026-01-01T00:00:00Z',
+function assert(condition: boolean, message: string): void {
+  if (!condition) throw new Error(message)
 }
 
-const session = storedSessionToSessionData(stored, 'task-abc')
+const project: Project = {
+  id: 'proj-1',
+  title: 'Demo Project',
+  goalText: 'Test goal',
+  governanceMode: 'assisted',
+  createdAt: '2026-06-01T00:00:00Z',
+  updatedAt: '2026-06-01T00:00:00Z',
+}
 
-console.assert(session.taskId === 'task-abc', 'taskId set from argument')
-console.assert(session.events.length === 1, 'events preserved')
-console.assert(session.terminalOutput[0] === 'line 1', 'terminal preserved')
-console.assert(session.toolCalls.length === 0, 'defaults empty toolCalls')
-console.assert(session.testResults.length === 0, 'defaults empty testResults')
+const doneNode: GraphNode = {
+  id: 'task-1',
+  projectId: 'proj-1',
+  type: 'task',
+  parentId: 'epic-1',
+  title: 'Ship feature',
+  description: '',
+  status: 'done',
+  acceptanceCriteria: [],
+  assignedRole: 'builder',
+  assignedSessionId: 'sess-task-1',
+  branch: 'feat/ship',
+  metadata: { assignedAgentName: 'Builder', patchVersion: 2, testsPassed: 12 },
+  createdAt: '2026-06-01T10:00:00Z',
+  updatedAt: '2026-06-01T11:00:00Z',
+}
+
+const runningNode: GraphNode = {
+  ...doneNode,
+  id: 'task-2',
+  title: 'In progress',
+  status: 'running',
+}
+
+const stored: StoredSession = {
+  id: 'sess-task-1',
+  projectId: 'proj-1',
+  nodeId: 'task-1',
+  data: { totalTokens: 1000, totalCostUsd: 0.05 },
+  createdAt: '2026-06-01T10:00:00Z',
+  updatedAt: '2026-06-01T11:00:00Z',
+}
+
+const archives = storedSessionsToArchive([stored], [doneNode, runningNode], project)
+
+assert(archives.length === 1, 'expected one archive entry for done node')
+assert(archives[0].id === 'task-1', 'archive id should be node id')
+assert(archives[0].taskTitle === 'Ship feature', 'task title from node')
+assert(archives[0].outcome === 'completed', 'done maps to completed')
+assert(archives[0].durationSeconds === 3600, 'duration from created/updated timestamps')
+
+const runningStored: StoredSession = {
+  id: 'sess-task-2',
+  projectId: 'proj-1',
+  nodeId: 'task-2',
+  data: {},
+  createdAt: '2026-06-01T10:00:00Z',
+  updatedAt: '2026-06-01T10:30:00Z',
+}
+
+const runningArchives = storedSessionsToArchive([runningStored], [runningNode], project)
+assert(runningArchives.length === 0, 'running nodes should not appear in archive')
 
 console.log('sessionProjection.test.ts: all assertions passed')
